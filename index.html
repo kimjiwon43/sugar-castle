@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>집으로 가는 설탕성 — 3D 픽셀 스플랫 탈출 액션</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23f2b4c6'/%3E%3C/svg%3E">
+<style>
+  html, body {
+    margin: 0; height: 100%; background: #0d0b16; overflow: hidden;
+    font-family: system-ui, "Malgun Gothic", sans-serif; color: #f6edf2;
+    user-select: none; -webkit-user-select: none;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; }
+
+  #hud {
+    position: fixed; left: 18px; top: 46px; right: 18px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; gap: 12px; z-index: 5;
+  }
+  .panel {
+    background: rgba(16, 12, 26, .78); border: 1px solid rgba(242, 198, 212, .28);
+    border-radius: 12px; padding: 9px 14px; backdrop-filter: blur(8px);
+    box-shadow: 0 6px 24px rgba(0,0,0,.45);
+  }
+  #stage-badge { font-size: 14px; font-weight: 700; color: #ffe2a8; letter-spacing: .04em; }
+  #weather-badge { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; background: rgba(130, 175, 240, .24); border: 1px solid rgba(180, 215, 255, .45); color: #dceeff; }
+  #weather-badge.snow { background: rgba(210, 235, 255, .24); border-color: rgba(235, 248, 255, .65); color: #f2faff; }
+  #weather-badge.storm { background: rgba(190, 85, 160, .32); border-color: rgba(255, 155, 210, .7); color: #ffd6ec; }
+  #hearts { font-size: 16px; margin-top: 4px; letter-spacing: 3px; }
+  #seals-hud { font-size: 13px; margin-top: 4px; color: #ffd996; font-weight: 600; }
+  #carrot-hud { font-size: 12.5px; margin-top: 4px; color: #ffc98a; font-weight: 600; }
+
+  #right-hud { text-align: right; min-width: 174px; }
+  #timer-txt { font-size: 14px; font-weight: 700; color: #f4d8e4; }
+  .bar-lbl { font-size: 11px; opacity: .78; margin-top: 5px; display: flex; justify-content: space-between; gap: 8px; }
+  .bar-wrap { width: 154px; height: 7px; background: rgba(255,255,255,.12); border-radius: 4px; overflow: hidden; margin-top: 3px; margin-left: auto; }
+  #dash-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #f09bb4, #ffe194); transition: width .08s; }
+  #melt-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #7aa8e8, #c874d6, #ff6b8b); transition: width .12s; }
+
+  #toast {
+    position: fixed; left: 50%; top: 148px; transform: translateX(-50%); max-width: 76vw;
+    font-size: 16px; font-weight: 700; color: #fff2c6; letter-spacing: .05em;
+    background: rgba(22, 14, 30, .84); border: 1px solid rgba(255, 218, 138, .55);
+    padding: 7px 16px; border-radius: 99px; pointer-events: none;
+    opacity: 0; transition: opacity .25s, transform .25s; z-index: 10;
+    text-shadow: 0 2px 8px rgba(0,0,0,.7);
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(4px); }
+
+  #controls-bar {
+    position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%);
+    display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: center;
+    background: rgba(16, 12, 26, .76); border: 1px solid rgba(242, 198, 212, .22);
+    border-radius: 12px; padding: 7px 14px; font-size: 12px; color: #ebd8e0;
+    backdrop-filter: blur(8px); z-index: 5;
+  }
+  .kbd {
+    display: inline-block; padding: 1px 6px; border-radius: 5px;
+    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22);
+    font-size: 11px; font-weight: 700; color: #ffe6b2; margin-right: 3px;
+  }
+  button {
+    font: inherit; color: #fff4f6; cursor: pointer;
+    background: rgba(226, 146, 170, .28); border: 1px solid rgba(246, 190, 206, .58);
+    border-radius: 8px; padding: 5px 12px; transition: .15s;
+  }
+  button:hover { background: rgba(236, 158, 182, .45); }
+  button.gold {
+    background: linear-gradient(135deg, rgba(236, 186, 98, .48), rgba(226, 130, 156, .42));
+    border-color: rgba(255, 224, 152, .85); font-weight: 700; font-size: 14px; padding: 9px 22px;
+  }
+
+  #overlay {
+    position: fixed; inset: 0; display: grid; place-items: center;
+    background: rgba(10, 8, 18, .72); backdrop-filter: blur(6px); z-index: 20;
+  }
+  #overlay.hidden { display: none; }
+  /* 카드가 떠 있을 때는 아래 조작 바가 카드와 겹치지 않게 숨깁니다. */
+  body:has(#overlay:not(.hidden)) #controls-bar { display: none; }
+  body:has(#overlay:not(.hidden)) #hud, body:has(#overlay:not(.hidden)) #toast { opacity: .35; }
+  #card {
+    max-width: 460px; width: calc(100vw - 40px); text-align: center;
+    background: rgba(22, 15, 32, .94); border: 1.5px solid rgba(246, 200, 146, .55);
+    border-radius: 18px; padding: 24px 26px;
+    box-shadow: 0 18px 60px rgba(0,0,0,.65);
+  }
+  #card .kicker { font-size: 12px; letter-spacing: .14em; color: #f2b4c6; font-weight: 700; }
+  #card h1 { margin: 6px 0 8px; font-size: 22px; color: #ffe6ae; }
+  #card p { margin: 0 0 18px; font-size: 13.5px; line-height: 1.65; color: #efe0e6; white-space: pre-line; }
+  #card .btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div class="panel">
+    <div id="stage-badge">STAGE 1 · 설탕 정원 (상층)</div>
+    <div id="weather-badge">🌧 밤비 · 보통 용해</div>
+    <div id="hearts">♥♥♥♥♥</div>
+    <div id="seals-hud">☂ 우산 봉인 0 / 3</div>
+    <div id="carrot-hud">🥕 당근 0 / 5</div>
+  </div>
+  <div class="panel" id="right-hud">
+    <div id="timer-txt">00:00</div>
+    <div class="bar-lbl"><span>설탕 대시 (Shift)</span><span id="dash-txt">READY</span></div>
+    <div class="bar-wrap"><div id="dash-fill"></div></div>
+    <div class="bar-lbl"><span>성 붕괴도</span><span id="melt-txt">0%</span></div>
+    <div class="bar-wrap"><div id="melt-fill"></div></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<div id="controls-bar">
+  <span><span class="kbd">WASD</span>이동 (화면 기준)</span>
+  <span>🥕 당근 5개 = 목숨 +1 · 총 목숨 5</span>
+  <span><span class="kbd">Space</span>점프</span>
+  <span><span class="kbd">Shift</span>설탕 대시 (발판 굳히기!)</span>
+  <span><span class="kbd">Q / E</span>또는 마우스 드래그로 카메라 회전</span>
+  <button id="btn-stairs" class="gold" style="display:none">🪜 계단 내려가기</button>
+  <span>황금 계단 입구에서 앞으로 걸으면 내려갑니다 · S로 뒤로</span>
+  <button id="btn-tutorial">🎓 튜토리얼</button>
+  <button id="btn-weather">❄ 날씨 전환</button>
+  <button id="btn-retry">↻ 현재 층 재시작</button>
+  <button id="btn-reset">🏠 처음부터 다시</button>
+</div>
+
+<div id="overlay">
+  <div id="card">
+    <div class="kicker" id="card-kicker">A RABBIT'S JOURNEY HOME</div>
+    <h1 id="card-title">집으로 가는 설탕성</h1>
+    <p id="card-body"></p>
+    <div class="btns" id="card-btns"></div>
+  </div>
+</div>
+
+<script type="module" src="main.js?v=47"></script>
+</body>
+</html>
