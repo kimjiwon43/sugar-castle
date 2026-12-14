@@ -1,6 +1,6 @@
 // sugar-castle/main.js
 // 《녹아내리는 설탕성》 — 이전 버전의 케이크 발판·우산 봉인 UI/액션 + 점성 설탕 녹아내림 + 1→2→3단계 하강 설탕 계단!
-import { buildTower, buildBunnyKnight, buildCarrot, STAGE_INFO, mulberry32, FLOOR_H } from "./stages.js?v=47";
+import { buildTower, buildBunnyKnight, buildCarrot, STAGE_INFO, mulberry32, FLOOR_H } from "./stages.js?v=48";
 
 const $ = (s) => document.querySelector(s);
 const canvas = $("#c");
@@ -444,6 +444,137 @@ const HOME_LINES = [
   "다시, 내 집 토끼굴",
 ];
 
+// ------------------------------------------------------------------ 진행 저장 · 모드 · 순위표
+const PROGRESS_KEY = "sugarCastleProgress";
+const BOARD_KEY = "sugarCastleBoard";
+// 도달한 층 / 완주 횟수 / 최고 기록을 브라우저에 저장합니다.
+const progress = { maxFloor: 0, clears: 0, bestTime: 0, bestRank: "", name: "" };
+try {
+  const raw = localStorage.getItem(PROGRESS_KEY);
+  if (raw) Object.assign(progress, JSON.parse(raw));
+} catch (e) {}
+function saveProgress() {
+  try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress)); } catch (e) {}
+}
+
+// 도전 모드
+const MODES = [
+  { id: "normal",   label: "🍬 일반",  tip: "목숨 5 · 기본 용해", hearts: 5, melt: 1.0, lifeUp: true },
+  { id: "oneheart", label: "💔 하트 1", tip: "목숨 1 · 당근은 점수만", hearts: 1, melt: 1.0, lifeUp: false },
+  { id: "storm",    label: "⛈ 폭풍",  tip: "목숨 3 · 용해 2배", hearts: 3, melt: 2.0, lifeUp: true },
+];
+// 완주 1회 뒤 열리는 비밀 층 (9층 폭풍 첨탑부터 시작)
+const SECRET_MODE = { id: "secret", label: "🌙 비밀 층", tip: "목숨 1 · 용해 1.8배", hearts: 1, melt: 1.8, lifeUp: false };
+let modeIdx = 0;
+let curMode = MODES[0];
+
+function maxHearts() { return Math.max(1, curMode.hearts || MAX_HEARTS); }
+function fmtTime(t) {
+  const mm = String(Math.floor(t / 60)).padStart(2, "0");
+  const ss = String(Math.floor(t % 60)).padStart(2, "0");
+  return `${mm}:${ss}`;
+}
+
+// ---- 순위표 (이 브라우저 기록 + 친구 기록 코드)
+function playerName() { return progress.name || "🐇 토끼"; }
+function loadBoard() {
+  try {
+    const a = JSON.parse(localStorage.getItem(BOARD_KEY) || "[]");
+    return Array.isArray(a) ? a : [];
+  } catch (e) { return []; }
+}
+function saveBoard(list) {
+  try { localStorage.setItem(BOARD_KEY, JSON.stringify(list.slice(0, 50))); } catch (e) {}
+}
+function addRecord(t, rank, modeId) {
+  const list = loadBoard();
+  list.push({ name: playerName(), t: Math.round(t * 10) / 10, rank, mode: modeId, date: Date.now() });
+  list.sort((a, b) => a.t - b.t);
+  saveBoard(list);
+  return list;
+}
+function modeLabel(id) {
+  const m = MODES.find((x) => x.id === id);
+  return m ? m.label : id === SECRET_MODE.id ? SECRET_MODE.label : id;
+}
+// 친구에게 보낼 기록 코드 (이름·시간·등급·모드 5개)
+function makeCode() {
+  const top = [...loadBoard()].sort((a, b) => a.t - b.t).slice(0, 5)
+    .map((r) => [r.name, Math.round(r.t * 10) / 10, r.rank, r.mode]);
+  try { return btoa(unescape(encodeURIComponent(JSON.stringify(top)))); } catch (e) { return ""; }
+}
+function readCode(str) {
+  try {
+    const a = JSON.parse(decodeURIComponent(escape(atob(String(str).trim()))));
+    return Array.isArray(a) ? a : [];
+  } catch (e) { return []; }
+}
+function copyText(t) {
+  try { navigator.clipboard.writeText(t); return; } catch (e) {}
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+  } catch (e) {}
+}
+
+function showBoard(msg = "") {
+  const rows = [...loadBoard()].sort((a, b) => a.t - b.t).slice(0, 10);
+  const list = rows.length
+    ? rows.map((r, i) => `${i + 1}. ${r.name} · ${fmtTime(r.t)} · RANK ${r.rank} · ${modeLabel(r.mode)}`).join("\n")
+    : "아직 기록이 없습니다.\n10층 토끼굴까지 완주하면 여기에 기록이 쌓입니다.";
+  const best = progress.bestTime > 0
+    ? `\n\n내 최고 ${fmtTime(progress.bestTime)} · RANK ${progress.bestRank} · 완주 ${progress.clears}회`
+    : "";
+  showCard("🏆 SUGAR CASTLE RANKING", "순위표", `${msg}${list}${best}\n\n이름: ${playerName()}`, [
+    {
+      label: "✏ 이름 바꾸기",
+      onClick: () => {
+        const n = prompt("순위표에 표시할 이름 (12자까지)", playerName());
+        if (n && n.trim()) { progress.name = n.trim().slice(0, 12); saveProgress(); }
+        showBoard();
+      },
+    },
+    {
+      label: "📋 내 기록 코드",
+      onClick: () => {
+        const c = makeCode();
+        copyText(c);
+        showBoard(`기록 코드를 복사했습니다. 친구에게 보내세요.\n${c}\n\n`);
+      },
+    },
+    {
+      label: "📥 친구 기록 코드",
+      onClick: () => {
+        const c = prompt("친구 기록 코드를 붙여넣으세요");
+        if (!c) { showBoard(); return; }
+        const arr = readCode(c);
+        if (!arr.length) { showBoard("코드를 읽을 수 없습니다. 다시 확인해 주세요.\n\n"); return; }
+        const list2 = loadBoard();
+        for (const r of arr) {
+          list2.push({
+            name: String(r[0] || "친구").slice(0, 12), t: Number(r[1]) || 9999,
+            rank: String(r[2] || "-"), mode: String(r[3] || "normal"), date: Date.now(),
+          });
+        }
+        list2.sort((a, b) => a.t - b.t);
+        saveBoard(list2);
+        showBoard(`${arr.length}개 기록을 추가했습니다.\n\n`);
+      },
+    },
+    { label: "◀ 돌아가기", gold: true, onClick: () => startMenu() },
+  ]);
+}
+
+function showFloorSelect() {
+  const top = Math.min(9, progress.maxFloor);
+  const btns = [];
+  for (let i = 0; i <= top; i++) {
+    btns.push({ label: `${i + 1}층`, onClick: () => startGame(i, MODES[modeIdx]) });
+  }
+  btns.push({ label: "◀ 돌아가기", onClick: () => startMenu() });
+  showCard("FLOOR SELECT", "🗺 층 선택", `가 본 층부터 바로 시작합니다.\n지금 열린 층: 1 ~ ${top + 1}층\n모드: ${MODES[modeIdx].label}`, btns);
+}
+
 // ------------------------------------------------------------------ 게임 상태
 const G = {
   floor: 0,
@@ -490,18 +621,25 @@ function showToast(msg) {
   el._t = setTimeout(() => el.classList.remove("show"), 1900);
 }
 
-function showOverlay(kicker, title, body, btnLabel, onClick) {
+// 카드에 버튼 여러 개를 넣을 수 있는 공통 함수
+function showCard(kicker, title, body, buttons) {
   $("#card-kicker").textContent = kicker;
   $("#card-title").textContent = title;
   $("#card-body").textContent = body;
   const btns = $("#card-btns");
   btns.innerHTML = "";
-  const b = document.createElement("button");
-  b.className = "gold";
-  b.textContent = btnLabel;
-  b.onclick = () => { $("#overlay").classList.add("hidden"); onClick(); };
-  btns.appendChild(b);
+  for (const b of buttons) {
+    const el = document.createElement("button");
+    if (b.gold) el.className = "gold";
+    el.textContent = b.label;
+    el.onclick = () => { $("#overlay").classList.add("hidden"); b.onClick(); };
+    btns.appendChild(el);
+  }
   $("#overlay").classList.remove("hidden");
+}
+
+function showOverlay(kicker, title, body, btnLabel, onClick) {
+  showCard(kicker, title, body, [{ label: btnLabel, gold: true, onClick }]);
 }
 
 // ------------------------------------------------------------------ 튜토리얼
@@ -509,7 +647,7 @@ const TUTORIAL_STEPS = [
   {
     kicker: "TUTORIAL 1/4 · 움직이기",
     title: "🐇 토끼를 움직여요",
-    body: "W A S D 로 이동합니다. (화면 기준)\nSpace 점프 · Shift 설탕 대시\nQ / E 또는 마우스 드래그로 카메라를 돌립니다.\n\n발판은 비에 조금씩 녹습니다.\n당근을 먹으면 목숨을 지킬 수 있어요!",
+    body: "W A S D 로 이동합니다. (화면 기준)\nSpace 점프 · Shift 설탕 대시\nQ / E 또는 마우스 드래그로 카메라를 돌립니다.\n\n📱 폰에서는 왼쪽 조이스틱으로 이동하고\n오른쪽 ⤒ 점프 · ⚡ 대시 버튼을 누릅니다.\n\n발판은 비에 조금씩 녹습니다.\n당근을 먹으면 목숨을 지킬 수 있어요!",
   },
   {
     kicker: "TUTORIAL 2/4 · 우산 봉인",
@@ -574,18 +712,41 @@ function showTutorial(startAfter = null, resumePlaying = false) {
   render();
 }
 
-function startRun() {
-  sfx.ensure();
-  const go = () => {
-    G.playing = true;
-    updateHud();
-    showToast(`☂ 우산 봉인 ${world.floors[0].seals.length}개를 모두 켜면 황금 계단이 열립니다!`);
-  };
-  if (tutorialSeen) go();
-  else {
-    G.playing = false;
-    showTutorial(go);
+// 시작 화면: 이어하기 · 층 선택 · 모드 · 순위표
+function startMenu() {
+  G.playing = false;
+  if (!tutorialSeen) { showTutorial(() => startMenu()); return; }
+  const m = MODES[modeIdx];
+  const rec = progress.bestTime > 0
+    ? `최고 기록 ${fmtTime(progress.bestTime)} · RANK ${progress.bestRank} · 완주 ${progress.clears}회`
+    : "아직 완주 기록이 없습니다";
+  const body = `${STAGE_INFO[0].story}\n\n${rec}\n현재 모드: ${m.label} — ${m.tip}`;
+  const btns = [{ label: "▶ 1층부터 시작", gold: true, onClick: () => startGame(0, m) }];
+  if (progress.maxFloor > 0) {
+    const n = Math.min(9, progress.maxFloor);
+    btns.push({ label: `↩ ${n + 1}층부터 이어하기`, onClick: () => startGame(n, MODES[0]) });
+    btns.push({ label: "🗺 층 선택", onClick: () => showFloorSelect() });
   }
+  if (progress.clears > 0) btns.push({ label: "🌙 비밀 층 · 폭풍의 첨탑", onClick: () => startGame(8, SECRET_MODE) });
+  btns.push({ label: `🎯 모드: ${m.label}`, onClick: () => { modeIdx = (modeIdx + 1) % MODES.length; startMenu(); } });
+  btns.push({ label: "🏆 순위표", onClick: () => showBoard() });
+  btns.push({ label: "🎓 튜토리얼", onClick: () => showTutorial(() => startMenu()) });
+  showCard("A RABBIT'S JOURNEY HOME", "🍬 집으로 가는 설탕성", body, btns);
+}
+
+// 선택한 층 · 모드로 게임을 시작합니다.
+function startGame(floorIdx, modeDef) {
+  sfx.ensure();
+  curMode = modeDef || MODES[0];
+  resetRun(false);
+  if (floorIdx > 0) resetFloor(floorIdx);
+  G.hearts = maxHearts();
+  G.carrots = 0;
+  for (const c of world.carrots) c.taken = false;
+  G.totalTime = 0;
+  G.playing = true;
+  updateHud();
+  showToast(`🎯 ${curMode.label} 시작! ${curMode.tip}`);
 }
 
 function camConfigForFloor(i) {
@@ -657,8 +818,7 @@ function resetRun(showStory = true) {
 
   if (showStory) {
     G.playing = false;
-    const info = STAGE_INFO[0];
-    showOverlay("A RABBIT'S JOURNEY HOME", "🍬 집으로 가는 설탕성", info.story, "▶ 1단계 출발!", startRun);
+    startMenu();
   } else {
     G.playing = true;
   }
@@ -670,17 +830,27 @@ function winGame() {
   G.playing = false;
   G.lightnings = [];
   sfx.win();
-  const rank = G.hearts >= 4 && G.totalTime < 260 ? "S" : G.hearts >= 2 ? "A" : "B";
+  const hp = G.hearts / maxHearts();
+  const rank = hp >= 0.8 && G.totalTime < 260 ? "S" : hp >= 0.4 ? "A" : "B";
   const mm = String(Math.floor(G.totalTime / 60)).padStart(2, "0");
   const ss = String(Math.floor(G.totalTime % 60)).padStart(2, "0");
+  // 완주 기록 저장: 완주 횟수 · 최고 기록 · 순위표
+  progress.clears += 1;
+  if (progress.maxFloor < 9) progress.maxFloor = 9;
+  addRecord(G.totalTime, rank, curMode.id);
+  const isBest = !progress.bestTime || G.totalTime < progress.bestTime;
+  if (isBest) { progress.bestTime = G.totalTime; progress.bestRank = rank; }
+  saveProgress();
   showToast("🏡 집으로 돌아왔습니다!");
   setTimeout(() => {
-    showOverlay(
+    showCard(
       `ENDING · RANK ${rank}`,
       "🐇 다시, 내 집 토끼굴!",
-      `설탕성에 놀러 갔다가 밤비에 갇힌 토끼.\n황금 당근 흔적을 따라 한 층씩 내려와\n마침내 내 집, 따뜻한 로코코 토끼굴로 돌아왔습니다!\n\n여정 시간 ${mm}:${ss} · 남은 하트 ${"♥".repeat(G.hearts)}`,
-      "↻ 처음부터 다시 도전",
-      () => resetRun(true)
+      `설탕성에 놀러 갔다가 밤비에 갇힌 토끼.\n황금 당근 흔적을 따라 한 층씩 내려와\n마침내 내 집, 따뜻한 로코코 토끼굴로 돌아왔습니다!\n\n여정 시간 ${mm}:${ss} · 남은 하트 ${"♥".repeat(G.hearts)}\n모드 ${curMode.label}${isBest ? " · 🎉 최고 기록!" : ""}`,
+      [
+        { label: "↻ 처음부터 다시 도전", gold: true, onClick: () => resetRun(true) },
+        { label: "🏆 순위표", onClick: () => showBoard() },
+      ]
     );
   }, 1700);
   updateHud();
@@ -701,13 +871,20 @@ function updateHud() {
     wb.textContent = w.label;
     wb.className = w.cls;
   }
-  $("#hearts").textContent = "♥".repeat(G.hearts) + "♡".repeat(Math.max(0, MAX_HEARTS - G.hearts));
+  const maxH = maxHearts();
+  $("#hearts").textContent = "♥".repeat(G.hearts) + "♡".repeat(Math.max(0, maxH - G.hearts));
   const ch = $("#carrot-hud");
   if (ch) {
     const next = G.carrots % 5;
-    ch.textContent = G.hearts >= MAX_HEARTS
+    if (!curMode.lifeUp) ch.textContent = `🥕 당근 ${next} / 5 (총 ${G.carrots}개 · 이 모드는 목숨 없음)`;
+    else ch.textContent = G.hearts >= maxH
       ? `🥕 당근 ${next} / 5 (총 ${G.carrots}개)`
       : `🥕 당근 ${next} / 5 · 목숨까지 ${5 - next}개`;
+  }
+  const mh = $("#mode-hud");
+  if (mh) {
+    if (curMode.id === "normal") { mh.style.display = "none"; mh.textContent = ""; }
+    else { mh.style.display = "block"; mh.textContent = `🎯 ${curMode.label} 모드`; }
   }
 
   const sealEl = $("#seals-hud");
@@ -784,6 +961,91 @@ let drag = null;
 canvas.addEventListener("pointerdown", (e) => { drag = [e.clientX, G.camYaw]; });
 canvas.addEventListener("pointermove", (e) => { if (drag) G.camYaw = drag[1] - (e.clientX - drag[0]) * 0.006; });
 canvas.addEventListener("pointerup", () => (drag = null));
+canvas.addEventListener("pointercancel", () => (drag = null));
+
+// ------------------------------------------------------------------ 터치 조작 (폰)
+// 조이스틱은 화면 기준 방향을 그대로 게임 입력(ix, iz)으로 넘깁니다.
+const touchInput = { x: 0, z: 0, active: false };
+const stickEl = $("#stick");
+const knobEl = $("#stick-knob");
+const coarsePointer = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+let stickId = null;
+
+function resetStick() {
+  stickId = null;
+  touchInput.active = false;
+  touchInput.x = 0;
+  touchInput.z = 0;
+  if (knobEl) knobEl.style.transform = "translate(0px, 0px)";
+}
+function stickUpdate(e) {
+  if (!stickEl || !knobEl) return;
+  const r = stickEl.getBoundingClientRect();
+  let dx = e.clientX - (r.left + r.width / 2);
+  let dy = e.clientY - (r.top + r.height / 2);
+  const max = Math.max(1, r.width / 2 - 12);
+  const len = Math.hypot(dx, dy);
+  if (len > max) { dx = (dx / len) * max; dy = (dy / len) * max; }
+  knobEl.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+  const nx = dx / max, ny = dy / max;
+  const mag = Math.hypot(nx, ny);
+  if (mag < 0.16) { touchInput.active = false; touchInput.x = 0; touchInput.z = 0; return; }
+  touchInput.active = true;
+  touchInput.x = nx / mag;
+  touchInput.z = ny / mag;
+}
+if (stickEl) {
+  stickEl.addEventListener("pointerdown", (e) => {
+    e.preventDefault(); e.stopPropagation();
+    sfx.ensure();
+    stickId = e.pointerId;
+    try { stickEl.setPointerCapture(e.pointerId); } catch (err) {}
+    stickUpdate(e);
+  });
+  stickEl.addEventListener("pointermove", (e) => {
+    if (stickId !== e.pointerId) return;
+    e.preventDefault();
+    stickUpdate(e);
+  });
+  const stickEnd = (e) => { if (stickId === e.pointerId) resetStick(); };
+  stickEl.addEventListener("pointerup", stickEnd);
+  stickEl.addEventListener("pointercancel", stickEnd);
+  stickEl.addEventListener("lostpointercapture", stickEnd);
+}
+
+const jumpBtn = $("#btn-jump-touch");
+if (jumpBtn) {
+  jumpBtn.addEventListener("pointerdown", (e) => {
+    e.preventDefault(); e.stopPropagation();
+    sfx.ensure();
+    if (G.playing) G.jumpBuf = 0.16;
+  });
+}
+const dashBtn = $("#btn-dash-touch");
+if (dashBtn) {
+  dashBtn.addEventListener("pointerdown", (e) => {
+    e.preventDefault(); e.stopPropagation();
+    sfx.ensure();
+    if (G.playing) tryDash();
+  });
+}
+
+function setTouchMode(on, persist = false) {
+  document.body.classList.toggle("touch", !!on);
+  if (persist) {
+    try { localStorage.setItem("sugarCastleTouch", on ? "1" : "0"); } catch (e) {}
+  }
+  if (!on) resetStick();
+}
+let touchPref = null;
+try { touchPref = localStorage.getItem("sugarCastleTouch"); } catch (e) {}
+setTouchMode(touchPref === null ? coarsePointer : touchPref === "1");
+
+$("#btn-touch").addEventListener("click", () => {
+  const on = !document.body.classList.contains("touch");
+  setTouchMode(on, true);
+  showToast(on ? "🎮 터치 조작 켜짐" : "⌨ 키보드 조작으로 전환");
+});
 
 function freezeNearby(cx, cz, radius, bonus = 0.55) {
   for (const p of world.platforms) {
@@ -815,9 +1077,11 @@ function damagePlayer(reason) {
   if (G.hearts <= 0) {
     G.hearts = 0;
     G.playing = false;
-    showOverlay("GAME OVER", "목숨 5개를 모두 잃었습니다…", "당근 5개를 먹으면 목숨이 1개 늘어납니다.\n당근을 챙겨서 다시 1층부터 도전해 보세요!", "↻ 처음부터 다시 도전", () => {
-      resetRun(true);
-    });
+    const n = Math.min(9, progress.maxFloor);
+    showCard("GAME OVER", `목숨 ${maxHearts()}개를 모두 잃었습니다…`, `당근 5개를 먹으면 목숨이 1개 늘어납니다.\n${curMode.lifeUp ? "" : "이 모드에서는 당근으로 목숨이 늘지 않습니다.\n"}도달한 ${n + 1}층부터 다시 도전할 수 있습니다.`, [
+      { label: `↩ ${n + 1}층부터 다시`, gold: true, onClick: () => startGame(n, curMode) },
+      { label: "🏠 1층부터", onClick: () => resetRun(true) },
+    ]);
   } else {
     G.px = G.lastSafe[0]; G.py = G.lastSafe[1] + 0.6; G.pz = G.lastSafe[2];
     G.vx = G.vy = G.vz = 0;
@@ -965,9 +1229,9 @@ function walkOnStairs(dt, wx, wz) {
   // 계단에서는 이동 키를 누르면 경로를 따라 내려갑니다.
   // S만 누르면 경로를 따라 위로 돌아가고, 맨 위에서 덱으로 내려섭니다.
   // 어느 지점에서든 길을 벗어나지 않으므로 떨어지지 않습니다.
-  const onlyBack =
-    (keys.has("s") || keys.has("arrowdown")) &&
-    !(keys.has("w") || keys.has("a") || keys.has("d") || keys.has("arrowup") || keys.has("arrowleft") || keys.has("arrowright"));
+  const backKey = keys.has("s") || keys.has("arrowdown") || (touchInput.active && touchInput.z > 0.45);
+  const fwdKey = keys.has("w") || keys.has("a") || keys.has("d") || keys.has("arrowup") || keys.has("arrowleft") || keys.has("arrowright") || (touchInput.active && touchInput.z < -0.45);
+  const onlyBack = backKey && !fwdKey;
   if (onlyBack) {
     stairS = Math.max(0, stairS - STAIR_WALK * dt);
     if (stairS <= 0.01) {
@@ -999,6 +1263,7 @@ function walkOnStairs(dt, wx, wz) {
 // 계단 아래에 닿으면 다음 층의 가장 가까운 발판 위에 안전하게 섭니다.
 function descendFloor() {
   G.floor += 1;
+  if (G.floor > progress.maxFloor) { progress.maxFloor = Math.min(9, G.floor); saveProgress(); }
   stairOn = false;
   G.sealGrace = 0.6; // 도착 직후에는 봉인이 저절로 켜지지 않습니다.
   G.stairRide = null;
@@ -1062,6 +1327,8 @@ function updateGame(dt) {
 
   let ix = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0);
   let iz = (keys.has("s") || keys.has("arrowdown") ? 1 : 0) - (keys.has("w") || keys.has("arrowup") ? 1 : 0);
+  // 터치 조이스틱이 움직이면 키 입력보다 우선합니다.
+  if (touchInput.active) { ix = touchInput.x; iz = touchInput.z; }
   const il = Math.hypot(ix, iz);
   const fX = -Math.sin(G.camYaw), fZ = -Math.cos(G.camYaw);
   const rX = Math.cos(G.camYaw), rZ = -Math.sin(G.camYaw);
@@ -1154,7 +1421,7 @@ function updateGame(dt) {
   }
 
   // 현재 층의 발판만 날씨(눈=0.25x, 비=1x, 폭풍=2.6x)에 따라 용해!
-  const meltSpd = STAGE_INFO[G.floor].meltSpeed * WEATHERS[G.weatherIdx].meltMul;
+  const meltSpd = STAGE_INFO[G.floor].meltSpeed * WEATHERS[G.weatherIdx].meltMul * (curMode.melt || 1);
   for (const p of world.floors[G.floor].platforms) {
     if (p.safe || p.isStair) continue;
     if (p.frozenTimer > 0) {
@@ -1210,7 +1477,9 @@ function updateGame(dt) {
     G.waves.push({ x: c.x, y: c.y - 0.12, z: c.z, rad: 0.15, alpha: 0.9 });
     sfx.carrot();
     if (G.carrots % 5 === 0) {
-      if (G.hearts < MAX_HEARTS) {
+      if (!curMode.lifeUp) {
+        showToast("🥕 당근 5개! 이 모드에서는 목숨이 늘지 않습니다.");
+      } else if (G.hearts < maxHearts()) {
         G.hearts++;
         sfx.lifeUp();
         showToast("🥕 당근 5개! 목숨 +1 ♥");
@@ -1312,7 +1581,9 @@ function frame(now) {
     G.camTarget[2] + Math.cos(pitch) * Math.cos(G.camYaw) * dist,
   ];
   const cam = M4.look(eye, G.camTarget, [0, 1, 0]);
-  const halfH = G.camHalfH;
+  // 폰 세로 화면처럼 가로가 좁으면 시야를 조금 넓혀서 앞뒤 발판이 보이게 합니다.
+  const narrowZoom = Math.max(1, Math.min(1.45, 3.2 / Math.max(0.2, G.camHalfH * aspect)));
+  const halfH = G.camHalfH * narrowZoom;
   const proj = M4.ortho(-halfH * aspect, halfH * aspect, -halfH, halfH, 1.0, 46.0);
   const vp = M4.mul(proj, cam.m);
 
