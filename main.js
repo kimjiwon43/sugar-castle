@@ -1,6 +1,6 @@
 // sugar-castle/main.js
 // 《녹아내리는 설탕성》 — 이전 버전의 케이크 발판·우산 봉인 UI/액션 + 점성 설탕 녹아내림 + 1→2→3단계 하강 설탕 계단!
-import { buildTower, buildBunnyKnight, buildCarrot, STAGE_INFO, mulberry32, FLOOR_H } from "./stages.js?v=49";
+import { buildTower, buildBunnyKnight, buildCarrot, STAGE_INFO, mulberry32, FLOOR_H } from "./stages.js?v=50";
 
 const $ = (s) => document.querySelector(s);
 const canvas = $("#c");
@@ -78,36 +78,108 @@ function fbo(color, depth) {
 }
 
 // ------------------------------------------------------------------ Web Audio
+// 모든 효과음은 여기서 만듭니다. (외부 오디오 파일 없이 브라우저가 직접 합성)
 class GameAudio {
-  constructor() { this.ctx = null; }
-  ensure() {
-    if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    if (this.ctx.state === "suspended") this.ctx.resume();
+  constructor() {
+    this.ctx = null;
+    this.master = null;
+    this.muted = false;
+    this.noiseBuf = null;
   }
-  tone(freq, type = "sine", vol = 0.1, dur = 0.25, freqEnd = null) {
-    this.ensure();
-    const now = this.ctx.currentTime;
-    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+  ensure() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : 1;
+      this.master.connect(this.ctx.destination);
+    }
+    if (this.ctx.state === "suspended") this.ctx.resume();
+    return this.ctx;
+  }
+  setMuted(m) {
+    this.muted = !!m;
+    if (this.master) this.master.gain.value = this.muted ? 0 : 1;
+  }
+  // 잡음 효과 (천둥·착지·대시 바람·발판 균열)
+  noise(dur = 0.4, vol = 0.1, freq = 900, q = 0.8, sweepTo = null, delay = 0) {
+    const ctx = this.ensure();
+    if (!ctx || this.muted) return;
+    if (!this.noiseBuf) {
+      const len = Math.floor(ctx.sampleRate * 1.2);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      this.noiseBuf = buf;
+    }
+    const now = ctx.currentTime + delay;
+    const src = ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
+    const flt = ctx.createBiquadFilter(); flt.type = "lowpass"; flt.frequency.setValueAtTime(freq, now);
+    if (sweepTo) flt.frequency.exponentialRampToValueAtTime(sweepTo, now + dur);
+    flt.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vol, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+    src.connect(flt); flt.connect(g); g.connect(this.master);
+    src.start(now); src.stop(now + dur + 0.05);
+  }
+  tone(freq, type = "sine", vol = 0.1, dur = 0.25, freqEnd = null, delay = 0) {
+    const ctx = this.ensure();
+    if (!ctx || this.muted) return;
+    const now = ctx.currentTime + delay;
+    const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, now);
     if (freqEnd) o.frequency.exponentialRampToValueAtTime(freqEnd, now + dur);
     g.gain.setValueAtTime(0.001, now);
     g.gain.linearRampToValueAtTime(vol, now + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
-    o.connect(g); g.connect(this.ctx.destination);
+    o.connect(g); g.connect(this.master);
     o.start(now); o.stop(now + dur + 0.04);
   }
-  jump() { this.tone(360, "triangle", 0.09, 0.16, 680); }
-  dash() { this.tone(820, "sine", 0.10, 0.22, 420); this.tone(1240, "triangle", 0.06, 0.18, 980); }
+  seq(notes, type = "sine", vol = 0.1, dur = 0.4, gap = 80) {
+    notes.forEach((f, i) => this.tone(f, type, vol, dur, null, (i * gap) / 1000));
+  }
+  click() { this.tone(680, "triangle", 0.085, 0.075, 1040); }
+  start() { this.seq([523.25, 659.25, 783.99], "triangle", 0.095, 0.22, 70); }
+  jump() { this.tone(360, "triangle", 0.11, 0.16, 680); this.noise(0.08, 0.035, 1800, 0.6, 900); }
+  land(power = 1) {
+    const p = Math.max(0.5, Math.min(1, power));
+    this.tone(150, "sine", 0.13 * p, 0.12, 70);
+    this.noise(0.1, 0.075 * p, 520, 0.7, 170);
+  }
+  step() { this.tone(230, "triangle", 0.065, 0.06, 150); }
+  dash() {
+    this.tone(820, "sine", 0.10, 0.22, 420);
+    this.tone(1240, "triangle", 0.06, 0.18, 980);
+    this.noise(0.2, 0.06, 2600, 0.6, 600);
+  }
+  dashDeny() { this.tone(170, "square", 0.06, 0.1, 130); }
   piano(f) { this.tone(f, "sine", 0.11, 0.75); this.tone(f * 2, "triangle", 0.035, 0.45); }
-  seal() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => this.tone(f, "sine", 0.1, 0.7), i * 70)); }
-  stairs() { [440, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => this.tone(f, "triangle", 0.10, 0.45), i * 110)); }
-  hurt() { this.tone(240, "sawtooth", 0.09, 0.26, 95); }
-  carrot() { this.tone(880, "triangle", 0.09, 0.12, 1320); this.tone(1320, "sine", 0.06, 0.16, 1760); }
-  lifeUp() { [659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => setTimeout(() => this.tone(f, "sine", 0.09, 0.5), i * 80)); }
-  thunder() { this.tone(95, "sawtooth", 0.12, 0.55, 38); }
-  win() { [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => setTimeout(() => this.tone(f, "triangle", 0.11, 1.1), i * 110)); }
+  seal() { this.seq([523.25, 659.25, 783.99, 1046.5], "sine", 0.1, 0.7, 70); }
+  stairs() { this.seq([440, 523.25, 659.25, 783.99, 1046.5], "triangle", 0.10, 0.45, 110); this.noise(0.5, 0.04, 900, 0.6, 3200); }
+  descend() { this.seq([783.99, 659.25, 523.25, 392], "triangle", 0.085, 0.3, 75); }
+  stairStart() { this.tone(620, "sine", 0.08, 0.6, 920); this.noise(0.45, 0.055, 1500, 0.6, 420); }
+  hurt() { this.tone(240, "sawtooth", 0.09, 0.26, 95); this.noise(0.14, 0.05, 1200, 0.8, 300); }
+  gameOver() { this.seq([392, 329.63, 261.63, 196], "sawtooth", 0.095, 0.5, 170); this.noise(0.25, 0.05, 900, 0.7, 160); }
+  carrot() { this.tone(880, "triangle", 0.105, 0.12, 1320); this.tone(1320, "sine", 0.07, 0.16, 1760, 0.05); }
+  lifeUp() { this.seq([659.25, 783.99, 1046.5, 1318.5], "sine", 0.09, 0.5, 80); }
+  thunder() { this.tone(95, "sawtooth", 0.12, 0.55, 38); this.noise(0.75, 0.12, 650, 0.5, 80); }
+  warn() { this.tone(520, "square", 0.065, 0.12, 780); }
+  crack() { this.noise(0.13, 0.12, 1700, 1.1, 420); this.tone(190, "square", 0.055, 0.09, 120); }
+  weather(id) {
+    if (id === 2) { this.thunder(); return; }
+    if (id === 0) { this.tone(1046.5, "sine", 0.075, 0.5); this.tone(1318.5, "sine", 0.06, 0.5, null, 0.09); }
+    else this.noise(0.5, 0.17, 3000, 0.7, 900);
+  }
+  gate() { this.seq([659.25, 880, 1108.73], "sine", 0.07, 0.28, 60); }
+  win() { this.seq([523.25, 659.25, 783.99, 1046.5, 1318.5], "triangle", 0.11, 1.1, 110); this.noise(0.9, 0.04, 1200, 0.5, 4200, 0.2); }
 }
 const sfx = new GameAudio();
+let soundMuted = false;
+try { soundMuted = localStorage.getItem("sugarCastleMuted") === "1"; } catch (e) {}
+sfx.setMuted(soundMuted);
 
 // ------------------------------------------------------------------ 셰이더
 // 48개 블록 각각의 실시간 점성 설탕 녹아내림(uMelt) + 계단 생성 팝인(uVis) 지원!
@@ -613,6 +685,7 @@ const G = {
   bossTimer: 2.4,
   enterT: 0,
   gateToast: false,
+  gateCharge: false,
 };
 
 function showToast(msg) {
@@ -739,6 +812,7 @@ function startMenu() {
 // 선택한 층 · 모드로 게임을 시작합니다.
 function startGame(floorIdx, modeDef) {
   sfx.ensure();
+  sfx.start();
   curMode = modeDef || MODES[0];
   runMax = floorIdx;
   resetRun(false);
@@ -777,6 +851,7 @@ function resetFloor(i) {
   G.dashCD = 0; G.dashT = 0; G.hurtInv = 0;
   G.enterT = 0;
   G.gateToast = false;
+  G.gateCharge = false;
   G.stairRide = null;
   G.bossTimer = 2.4;
   stairOn = false;
@@ -921,6 +996,12 @@ function updateHud() {
 }
 
 // ------------------------------------------------------------------ 입력
+// 모든 버튼은 눌릴 때 공통 "클릭" 소리를 냅니다. (터치 조작 버튼·음소거 버튼은 자체 소리 사용)
+document.addEventListener("click", (e) => {
+  const btn = e.target && e.target.closest ? e.target.closest("button") : null;
+  if (!btn || btn.classList.contains("tbtn") || btn.id === "btn-sound" || btn.dataset.noclick) return;
+  sfx.click();
+});
 const keys = new Set();
 addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
@@ -955,9 +1036,24 @@ $("#btn-weather").addEventListener("click", () => {
   G.weatherIdx = (G.weatherIdx + 1) % WEATHERS.length;
   const w = WEATHERS[G.weatherIdx];
   G.weatherTimer = w.dur;
-  if (w.id === 2) { G.flash = 0.85; sfx.thunder(); }
+  if (w.id === 2) G.flash = 0.85;
+  sfx.weather(w.id);
   showToast(w.toast);
   updateHud();
+});
+const soundBtn = $("#btn-sound");
+function updateSoundBtn() {
+  if (!soundBtn) return;
+  soundBtn.textContent = sfx.muted ? "🔇 음소거" : "🔊 사운드";
+  soundBtn.setAttribute("aria-pressed", sfx.muted ? "true" : "false");
+}
+updateSoundBtn();
+if (soundBtn) soundBtn.addEventListener("click", () => {
+  sfx.setMuted(!sfx.muted);
+  try { localStorage.setItem("sugarCastleMuted", sfx.muted ? "1" : "0"); } catch (e) {}
+  updateSoundBtn();
+  if (!sfx.muted) { sfx.ensure(); sfx.click(); }
+  showToast(sfx.muted ? "🔇 효과음을 껐습니다" : "🔊 효과음을 켰습니다");
 });
 
 let drag = null;
@@ -1063,7 +1159,7 @@ function freezeNearby(cx, cz, radius, bonus = 0.55) {
 }
 
 function tryDash() {
-  if (G.dashCD > 0) return;
+  if (G.dashCD > 0) { sfx.dashDeny(); return; }
   G.dashCD = 0.85;
   G.dashT = 0.16;
   // 대시는 위로 튀지 않습니다. (예전에는 점프처럼 떠올라 발판 밖으로 떨어졌습니다)
@@ -1075,11 +1171,13 @@ function damagePlayer(reason) {
   if (G.hurtInv > 0 || G.wonAll) return;
   G.hearts--;
   G.hurtInv = 1.4;
-  sfx.hurt();
+  // 치명타면 피격음 대신 게임오버 음악만 냅니다. (두 소리가 겹치지 않게)
+  if (G.hearts > 0) sfx.hurt();
   showToast(reason);
   if (G.hearts <= 0) {
     G.hearts = 0;
     G.playing = false;
+    sfx.gameOver();
     const n = Math.min(9, Math.max(runMax, 0));
     showCard("GAME OVER", `목숨 ${maxHearts()}개를 모두 잃었습니다…`, `당근 5개를 먹으면 목숨이 1개 늘어납니다.\n${curMode.lifeUp ? "" : "이 모드에서는 당근으로 목숨이 늘지 않습니다.\n"}도달한 ${n + 1}층부터 다시 도전할 수 있습니다.`, [
       { label: `↩ ${n + 1}층부터 다시`, gold: true, onClick: () => startGame(n, curMode) },
@@ -1108,13 +1206,13 @@ function startStairRide() {
   const f = world.floors[G.floor];
   if (!f.stairPath || !G.stairsOpen[G.floor]) return;
   if (!nearStairTop()) { showToast("🪜 계단 입구로 먼저 걸어가세요!"); return; }
-  G.stairRide = { t: 0, dur: 3.0, path: f.stairPath };
+  G.stairRide = { t: 0, dur: 3.0, path: f.stairPath, stepT: 0 };
   const p0 = f.stairPath.pts[0];
   G.px = p0[0]; G.py = p0[1]; G.pz = p0[2];
   G.camTarget = [p0[0], p0[1] + G.camLift, p0[2]];
   G.vx = G.vy = G.vz = 0;
   G.grounded = true;
-  sfx.tone(620, "sine", 0.06, 0.6, 920);
+  sfx.stairStart();
   showToast("🪜 황금 계단을 타고 내려갑니다...");
 }
 
@@ -1122,6 +1220,8 @@ function updateStairRide(dt) {
   const r = G.stairRide;
   if (!r) return;
   r.t = Math.min(1, r.t + dt / r.dur);
+  // 계단을 타고 내려가는 동안 발소리를 냅니다. (거의 다 내려왔을 때는 도착음과 겹치지 않게 멈춤)
+  if (r.t < 0.9 && r.t - r.stepT > 0.12) { r.stepT = r.t; sfx.step(); }
   const pts = r.path.pts;
   const seg = [];
   let total = 0;
@@ -1156,6 +1256,8 @@ function updateStairRide(dt) {
 // 3) 맨 아래 칸을 밟으면 다음 층으로 내려갑니다.
 let stairOn = false; // 지금 계단 경로 위에 있는지
 let stairS = 0;      // 계단 경로를 따라 내려온 거리
+let stairStepS = 0;  // 마지막 발소리를 낸 위치
+let meltWarnCD = 0;  // 발판 균열 경고음 간격
 
 // 계단 경로(XZ)에서 가장 가까운 지점과 그 높이를 구합니다.
 function stairClosest(f) {
@@ -1228,6 +1330,7 @@ function walkOnStairs(dt, wx, wz) {
     if (Math.abs(G.py - pr.y) > 1.15) return false;
     stairOn = true;
     stairS = sp.segs[0].at + pr.t * sp.segs[0].l;
+    stairStepS = stairS;
   }
   // 계단에서는 이동 키를 누르면 경로를 따라 내려갑니다.
   // S만 누르면 경로를 따라 위로 돌아가고, 맨 위에서 덱으로 내려섭니다.
@@ -1251,6 +1354,8 @@ function walkOnStairs(dt, wx, wz) {
     stairS = Math.min(sp.total, stairS + STAIR_WALK * dt);
   }
   const pt = stairAt(sp, stairS);
+  const stairDone = stairS >= sp.total - 0.06;
+  if (!stairDone && Math.abs(stairS - stairStepS) > 0.55) { stairStepS = stairS; sfx.step(); }
   const k = Math.min(1, dt * 14);
   G.px += (pt.x - G.px) * k;
   G.pz += (pt.z - G.pz) * k;
@@ -1259,7 +1364,7 @@ function walkOnStairs(dt, wx, wz) {
   G.grounded = true;
   const ty = Math.atan2(pt.tx, pt.tz);
   G.yaw += Math.atan2(Math.sin(ty - G.yaw), Math.cos(ty - G.yaw)) * Math.min(1, dt * 8);
-  if (stairS >= sp.total - 0.06) return true; // 맨 아래 -> 다음 층
+  if (stairDone) return true; // 맨 아래 -> 다음 층
   return false;
 }
 
@@ -1298,7 +1403,7 @@ function descendFloor() {
   G.weatherTimer = WEATHERS[G.weatherIdx].dur;
   G.bossTimer = 2.4;
   G.enterT = 0;
-  sfx.tone(740, "sine", 0.05, 0.35, 990);
+  sfx.descend();
   showToast(`🏡 ${HOME_LINES[G.floor]}`);
   updateHud();
 }
@@ -1313,6 +1418,7 @@ function updateGame(dt) {
   G.hurtInv = Math.max(0, G.hurtInv - dt);
   G.jumpBuf = Math.max(0, G.jumpBuf - dt);
   G.sealGrace = Math.max(0, G.sealGrace - dt);
+  meltWarnCD = Math.max(0, meltWarnCD - dt);
 
   if (keys.has("q")) G.camYaw -= dt * 1.6;
   if (keys.has("e")) G.camYaw += dt * 1.6;
@@ -1379,6 +1485,8 @@ function updateGame(dt) {
 
   // 플랫폼 충돌 검사: 지금 층의 발판만 밟을 수 있습니다.
   // (다른 층 발판은 통과하므로, 떨어지면 다음 층에 낙하 도착하지 않고 낙사합니다!)
+  const wasGrounded = G.grounded;
+  const fallVy = G.vy;
   G.grounded = false;
   let standingPlat = null;
   for (const p of world.platforms) {
@@ -1400,6 +1508,8 @@ function updateGame(dt) {
     descendFloor();
     return;
   }
+  // 착지 소리 (떨어지던 속도에 따라 크기가 달라집니다)
+  if (!wasGrounded && G.grounded && fallVy < -3.2 && !stairOn) sfx.land(Math.min(1, -fallVy / 9));
 
   // 2단계 피아노 건반 밟기!
   if (standingPlat && standingPlat.id !== G.lastPlatformId) {
@@ -1420,7 +1530,8 @@ function updateGame(dt) {
     G.weatherIdx = (G.weatherIdx + 1) % WEATHERS.length;
     const w = WEATHERS[G.weatherIdx];
     G.weatherTimer = w.dur;
-    if (w.id === 2) { G.flash = 0.9; sfx.thunder(); }
+    if (w.id === 2) G.flash = 0.9;
+    sfx.weather(w.id);
     showToast(w.toast);
   }
 
@@ -1440,6 +1551,11 @@ function updateGame(dt) {
     // 용해는 시각·압박 요소로 남기고, 충돌 판정(0.92) 아래로는 내려가지 않게 합니다.
     p.melt = Math.min(p.melt, 0.86);
   }
+  // 서 있는 발판이 거의 녹으면 균열 경고음을 냅니다. (계속 나지 않게 1.6초 간격)
+  if (standingPlat && !standingPlat.safe && !standingPlat.isStair && standingPlat.melt > 0.58 && meltWarnCD <= 0) {
+    meltWarnCD = 1.6;
+    sfx.crack();
+  }
 
   // 우산 봉인 점화 체크 (지금 층의 봉인만!)
   for (const s of world.floors[G.floor].seals) {
@@ -1447,7 +1563,6 @@ function updateGame(dt) {
     if (G.sealGrace > 0) continue;
     if (Math.hypot(G.px - s.x, G.pz - s.z) < 0.98 && Math.abs(G.py - s.y) < 1.15) {
       s.lit = true;
-      sfx.seal();
       const plat = world.platforms.find((p) => p.id === s.blockId);
       if (plat) { plat.safe = true; plat.melt = 0; plat.frozenTimer = 999; }
       freezeNearby(s.x, s.z, 4.0, 0.88);
@@ -1457,6 +1572,7 @@ function updateGame(dt) {
       const litCnt = seals.filter((x) => x.lit).length;
       if (litCnt === seals.length) {
         // 이 층의 봉인을 모두 켜면 황금 계단이 실제로 나타납니다!
+        // (마지막 봉인에서는 점화음 대신 계단 등장음만 냅니다. 두 음이 겹치지 않게)
         G.stairsOpen[G.floor] = true;
         G.stairAnim[G.floor] = 1;
         for (const p of world.floors[G.floor].platforms) if (p.isStair) p.visible = 1;
@@ -1467,6 +1583,7 @@ function updateGame(dt) {
         }
         showToast("🪜 황금 계단이 열렸습니다! 계단을 직접 걸어 내려가세요!");
       } else {
+        sfx.seal();
         showToast(`☂ 우산 봉인 점화! (${litCnt}/${seals.length})`);
       }
     }
@@ -1500,6 +1617,7 @@ function updateGame(dt) {
     if (G.bossTimer <= 0) {
       G.bossTimer = 2.35;
       G.lightnings.push({ x: G.px, y: Math.max(0.7, G.py), z: G.pz, rad: 1.35, timer: 0, dur: 1.25, struck: false });
+      sfx.warn();
     }
     for (const l of G.lightnings) {
       l.timer += dt;
@@ -1526,9 +1644,11 @@ function updateGame(dt) {
       showToast("🐇 따뜻한 불빛이 새어 나오는 토끼굴입니다…!");
     }
     if (d < 1.35) {
+      if (!G.gateCharge) { G.gateCharge = true; sfx.gate(); }
       G.enterT += dt;
       if (G.enterT > 0.55) winGame();
     } else {
+      G.gateCharge = false;
       G.enterT = Math.max(0, G.enterT - dt * 2);
     }
   }
