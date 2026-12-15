@@ -1,6 +1,6 @@
 // sugar-castle/main.js
 // 《녹아내리는 설탕성》 — 이전 버전의 케이크 발판·우산 봉인 UI/액션 + 점성 설탕 녹아내림 + 1→2→3단계 하강 설탕 계단!
-import { buildTower, buildBunnyKnight, buildCarrot, STAGE_INFO, mulberry32, FLOOR_H } from "./stages.js?v=48";
+import { buildTower, buildBunnyKnight, buildCarrot, STAGE_INFO, mulberry32, FLOOR_H } from "./stages.js?v=49";
 
 const $ = (s) => document.querySelector(s);
 const canvas = $("#c");
@@ -467,6 +467,8 @@ const MODES = [
 const SECRET_MODE = { id: "secret", label: "🌙 비밀 층", tip: "목숨 1 · 용해 1.8배", hearts: 1, melt: 1.8, lifeUp: false };
 let modeIdx = 0;
 let curMode = MODES[0];
+// 이번 판에서 내려간 가장 깊은 층 (다시 도전할 때 여기서 시작)
+let runMax = 0;
 
 function maxHearts() { return Math.max(1, curMode.hearts || MAX_HEARTS); }
 function fmtTime(t) {
@@ -738,6 +740,7 @@ function startMenu() {
 function startGame(floorIdx, modeDef) {
   sfx.ensure();
   curMode = modeDef || MODES[0];
+  runMax = floorIdx;
   resetRun(false);
   if (floorIdx > 0) resetFloor(floorIdx);
   G.hearts = maxHearts();
@@ -1077,7 +1080,7 @@ function damagePlayer(reason) {
   if (G.hearts <= 0) {
     G.hearts = 0;
     G.playing = false;
-    const n = Math.min(9, progress.maxFloor);
+    const n = Math.min(9, Math.max(runMax, 0));
     showCard("GAME OVER", `목숨 ${maxHearts()}개를 모두 잃었습니다…`, `당근 5개를 먹으면 목숨이 1개 늘어납니다.\n${curMode.lifeUp ? "" : "이 모드에서는 당근으로 목숨이 늘지 않습니다.\n"}도달한 ${n + 1}층부터 다시 도전할 수 있습니다.`, [
       { label: `↩ ${n + 1}층부터 다시`, gold: true, onClick: () => startGame(n, curMode) },
       { label: "🏠 1층부터", onClick: () => resetRun(true) },
@@ -1263,6 +1266,7 @@ function walkOnStairs(dt, wx, wz) {
 // 계단 아래에 닿으면 다음 층의 가장 가까운 발판 위에 안전하게 섭니다.
 function descendFloor() {
   G.floor += 1;
+  runMax = Math.max(runMax, G.floor);
   if (G.floor > progress.maxFloor) { progress.maxFloor = Math.min(9, G.floor); saveProgress(); }
   stairOn = false;
   G.sealGrace = 0.6; // 도착 직후에는 봉인이 저절로 켜지지 않습니다.
