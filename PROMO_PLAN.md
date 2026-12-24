@@ -40,7 +40,7 @@ EN: *The castle is made of sugar. It's raining. Get home.*
 **이 게임에 적용한 것**: 「바닥이 설탕인데 비가 와요」: 바닥이 녹아 흘러내리고 토끼가 실제로 떨어진 뒤, 다시 달려 황금 계단을 연다. 썸네일은 녹는 바닥 옆으로 떨어지는 토끼.
 
 ## 플랫폼별 광고 폴더
-`promo/설탕성/`에 깃허브, 원스토어, 스토브, itch.io, 토스인앱, 쇼츠, X, 인스타그램, 유튜브, 커뮤니티, Reddit 폴더가 있다. 폴더마다 글, 이미지, 영상이 들어 있다. 용량이 커서 폴더는 저장소에 넣지 않고 zip을 [릴리스](https://github.com/kimjiwon43/sugar-castle/releases/tag/promo-20261224)에 올린다. 글은 `promo/posts/`에 있다.
+`promo/설탕성/`에 01 쇼츠·릴스·틱톡, 02 X, 03 인스타그램, 04 유튜브, 05 인디게임 커뮤니티, 06 액션게임 커뮤니티, 07 Reddit·itch(영어), 08 중국어, 09 스토브 출시일, 10 깃허브, 11 원스토어, 12 토스인앱 폴더가 있다. 폴더마다 `글.txt`와 올릴 파일이 들어 있다. 용량이 커서 폴더는 저장소에 넣지 않고 zip을 [릴리스](https://github.com/kimjiwon43/sugar-castle/releases/tag/promo-folders-20261224)에 올린다. 글은 `promo/posts/`에 있다.
 
 ## 만든 자료
 - 영상 4편(25초): 가로 1920x1080, 세로 1080x1920을 각각 한국어와 영어로. 실제 게임 화면을 녹화했고 음악은 직접 만들었다. [내려받기](https://github.com/kimjiwon43/sugar-castle/releases/tag/promo-20261224)
