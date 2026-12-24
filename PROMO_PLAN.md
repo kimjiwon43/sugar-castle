@@ -28,6 +28,20 @@ EN: *The castle is made of sugar. It's raining. Get home.*
 | 대표 이미지는 행동하는 주인공과 짧은 제목 | 비를 맞으며 웃는 토끼와 게임 이름 |
 | 영상은 첫 3초에 게임 장면, 전체 30초 이내, 소리 없이도 이해되는 자막 | 비에 녹아 무너지는 발판으로 시작 |
 
+## 비슷한 게임에서 반응이 좋았던 영상 (유튜브 조회 수, 2026-12-24 확인)
+조회 수는 팬이나 방송인이 올린 영상까지 포함하며, 영상이 잘된 이유는 우리의 해석이다. 방식만 참고했고 그림, 문구, 음악은 새로 만들었다.
+| 영상 | 조회 수 | 참고한 점 |
+|---|---|---|
+| [Chained Together 가장 어려운 단계 쇼츠](https://www.youtube.com/watch?v=MwvpiJmqzf0) | 2억 7,900만회 | 떨어질 듯한 긴장 |
+| [ONLY UP 엔딩 쇼츠](https://www.youtube.com/watch?v=6nrpqBmxnjE) | 1,900만회 | 높이와 추락의 위험 |
+| [ONLY UP 최악의 추락](https://www.youtube.com/watch?v=q7fJNngbWgw) | 550만회 | 떨어지는 순간 자체가 볼거리 |
+| [사라지는 바닥 쇼츠 (Stumble Guys)](https://www.youtube.com/watch?v=scQnIBdMkIE) | 37만회 | 바닥이 없어지는 규칙은 설명이 필요 없음 |
+
+**이 게임에 적용한 것**: 「바닥이 설탕인데 비가 와요」: 바닥이 녹아 흘러내리고 토끼가 실제로 떨어진 뒤, 다시 달려 황금 계단을 연다. 썸네일은 녹는 바닥 옆으로 떨어지는 토끼.
+
+## 플랫폼별 광고 폴더
+`promo/설탕성/`에 깃허브, 원스토어, 스토브, itch.io, 토스인앱, 쇼츠, X, 인스타그램, 유튜브, 커뮤니티, Reddit 폴더가 있다. 폴더마다 글, 이미지, 영상이 들어 있다. 용량이 커서 폴더는 저장소에 넣지 않고 zip을 [릴리스](https://github.com/kimjiwon43/sugar-castle/releases/tag/promo-20261224)에 올린다. 글은 `promo/posts/`에 있다.
+
 ## 만든 자료
 - 영상 4편(25초): 가로 1920x1080, 세로 1080x1920을 각각 한국어와 영어로. 실제 게임 화면을 녹화했고 음악은 직접 만들었다. [내려받기](https://github.com/kimjiwon43/sugar-castle/releases/tag/promo-20261224)
 - 이미지(`promo/`): 아이콘 512, itch.io 표지 630x500, 정사각 1080, 스크린샷 6장씩 한국어·영어

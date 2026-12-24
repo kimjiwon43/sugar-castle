@@ -1,0 +1,16 @@
+[저장소 설명 - About]
+비에 녹는 설탕 바닥 위를 달려 10층 아래 집까지 내려가는 액션 게임 | A castle made of sugar, a night of rain, and ten floors between a rabbit and home.
+
+[홈페이지 주소]
+https://kimjiwon43.github.io/sugar-castle/
+
+[README 맨 위에 넣을 글]
+# 집으로 가는 설탕성
+비에 녹는 설탕 바닥 위를 달려 10층 아래 집까지 내려가는 액션 게임
+
+▶ 바로 플레이: https://kimjiwon43.github.io/sugar-castle/
+▶ 홍보 영상: https://github.com/kimjiwon43/sugar-castle/releases/tag/promo-20261224
+
+[붙일 파일]
+미리보기-1280x640.png: 저장소 Settings > General > Social preview 에 올리면, 링크를 공유할 때 이 그림이 나와요.
+플레이.gif: README 안에 넣어요.

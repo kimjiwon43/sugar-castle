@@ -1,0 +1,29 @@
+[상태]
+공개 중: https://kimjiwon43.itch.io/sugar-castle
+
+[Tagline]
+A castle made of sugar, a night of rain, and ten floors between a rabbit and home.
+
+[Description]
+When it rains, the castle melts. Get home before it's gone.
+
+- The floor drips away under your feet. Keep moving.
+- Light every umbrella on a floor and the golden stairs appear.
+- Sugar Dash hardens a crumbling platform for a moment.
+- Ten floors, changing weather, and a warm burrow at the bottom.
+
+Phone and desktop. English and Korean.
+AI tools helped with the code and some of the art.
+
+[Devlog - Title]
+The floor is sugar. It's raining. Sugar Castle just got a big update
+
+[Devlog - Body]
+Sugar Castle is now playable in English and Korean, with a new tutorial flow, settings, cover and screenshots.
+
+You play a rabbit going down ten floors of a sugar castle in the rain. Platforms drip and collapse as they get wet. Light every umbrella on a floor to open the stairs.
+
+How many floors did you get? Tell me in the comments.
+
+[올리기 전에]
+itch.io 영상 칸은 유튜브나 비메오 주소만 받아요. 유튜브에 먼저 올린 뒤 주소를 넣으세요.
