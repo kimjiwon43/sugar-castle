@@ -192,6 +192,10 @@
   /* HUD 는 플레이 화면에서만 */
   body:not([data-screen="play"]) :is(#hud, #center-top, #btn-pause, #btn-stairs, #touch-ui, #guide-mark, #guide-arrow) { display: none !important; }
 
+  /* CPU 로 그리는 기기: 화면 합성도 CPU 가 하므로 무거운 효과를 끕니다. */
+  .cpu .panel { backdrop-filter: none; }
+  .cpu #logo-main, .cpu .pulse, .cpu #guide-mark i { animation: none; }
+
   /* ---------------- 좁은 화면 ---------------- */
   @media (max-width: 900px) {
     #center-top { width: min(420px, calc(100vw - 24px)); top: calc(146px + env(safe-area-inset-top)); }

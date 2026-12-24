@@ -411,6 +411,7 @@ if (!/[?&]cpu=1/.test(location.search)) {
     canvas.replaceWith(fresh); canvas = fresh;
   }
 }
+if (!gl) document.documentElement.classList.add("cpu");
 if (!gl) cpu = makeCpuRenderer(canvas, { world: world.mesh, bunny: bunnyMesh, carrot: carrotMesh }, rSeeds, PAL_STORM, PAL_SUN);
 
 // ------------------------------------------------------------------ 언어
