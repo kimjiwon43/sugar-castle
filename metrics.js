@@ -17,12 +17,21 @@ globalThis.createMetrics=config=>{
  const keep=()=>{try{localStorage.setItem(box,JSON.stringify(data))}catch{}};
  const on=()=>ready&&(data.on??!shy());
  function gtag(){globalThis.dataLayer.push(arguments)}
+ // itch.io처럼 다른 사이트 안에서 열리면 구글 스크립트가 쿠키를 저장하지 못해 아무것도 보내지 않는다.
+ // 그 사이트 안에서만 쓰이는 분할 쿠키로 저장하게 한다. 게임 자신의 창에만 영향을 준다.
+ function framed(){
+   try{if(top===self||top.document)return}catch{}
+   if(location.protocol!=='https:')return;
+   const own=Object.getOwnPropertyDescriptor(Document.prototype,'cookie');
+   Object.defineProperty(document,'cookie',{configurable:true,get:()=>own.get.call(document),
+     set:v=>own.set.call(document,String(v).replace(/;\s*(samesite=[^;]*|secure|partitioned|domain=[^;]*)/gi,'')+'; SameSite=None; Secure; Partitioned')})
+ }
  function load(){
    if(loaded)return;loaded=true;
-   globalThis.dataLayer??=[];
+   framed();globalThis.dataLayer??=[];
    gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'granted'});
    gtag('js',new Date());
-   // 번호를 직접 주면 다른 사이트 안에서 열려 쿠키가 막혀도 같은 사람으로 센다. 주소의 뒷부분(?…)은 보내지 않는다.
+   // 주소의 뒷부분(?…)은 보내지 않는다.
    gtag('config',key,{client_id:data.id,send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,page_location:location.origin+location.pathname,page_referrer:'',cookie_flags:location.protocol==='https:'?'SameSite=None;Secure':''});
    const s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id='+key;document.head.append(s)
  }
@@ -41,7 +50,7 @@ globalThis.createMetrics=config=>{
  const allow=yes=>{if(native)try{native.allow(yes)}catch{}else globalThis['ga-disable-'+key]=!yes};
  function choose(yes){
    data.on=yes;if(!yes){delete data.id;delete data.first;
-     for(const c of document.cookie.split(/; */))if(c.startsWith('_ga'))for(const d of ['','; domain='+host])document.cookie=c.split('=')[0]+'=; max-age=0; path=/'+d}
+     for(const c of document.cookie.split(/; */))if(c.startsWith('_ga'))for(const d of ['',...host.split('.').map((_,i,h)=>'; domain='+h.slice(i).join('.'))])document.cookie=c.split('=')[0]+'=; max-age=0; path=/'+d}
    keep();allow(yes);if(yes){if(loaded){data.id=Math.floor(Math.random()*2147483647)+'.'+Math.floor(Date.now()/1000);keep();gtag('config',key,{client_id:data.id,update:true,send_page_view:false})}log('app_open',{again:true})}
  }
  // 한 판: start(단계) → end('win' | 'lose' | 'quit', {why, score}). 시간은 스스로 잰다.

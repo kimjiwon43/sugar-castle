@@ -5,7 +5,7 @@ import { STRINGS, pickLang, format } from "./strings.js?v=54";
 import { GameAudio } from "./audio.js?v=54";
 import { STEPS, createTutorial, currentStep, feed } from "./tutorial.js?v=54";
 import { findGoal, waypoint } from "./nav.js?v=54";
-import "./metrics.js?v=54";
+import "./metrics.js?v=55";
 
 const $ = (s) => document.querySelector(s);
 const canvas = $("#c");
