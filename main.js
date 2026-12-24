@@ -5,13 +5,13 @@ import { STRINGS, pickLang, format } from "./strings.js?v=54";
 import { GameAudio } from "./audio.js?v=54";
 import { STEPS, createTutorial, currentStep, feed } from "./tutorial.js?v=54";
 import { findGoal, waypoint } from "./nav.js?v=54";
+import { makeCpuRenderer } from "./cpu-renderer.js?v=56";
 import "./metrics.js?v=55";
 
 const $ = (s) => document.querySelector(s);
-const canvas = $("#c");
-const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false });
-if (!gl) throw new Error("WebGL2 required");
-const HDR = !!gl.getExtension("EXT_color_buffer_float");
+let canvas = $("#c");
+// WebGL2 가 없거나 셰이더 준비에 실패하면 gl 은 null 이 되고 cpu-renderer.js 가 대신 그립니다. (?cpu=1 로 강제)
+let gl = null, HDR = false;
 
 const M4 = {
   mul(a, b) {
@@ -341,14 +341,7 @@ const PAL_SUN = [
 ];
 
 // ------------------------------------------------------------------ GPU 리소스
-const pSplat = prog(SPLAT_VS, SPLAT_FS);
-const pRing = prog(RING_VS, RING_FS);
-const pRain = prog(RAIN_VS, RAIN_FS);
-const pFinal = prog(QUAD_VS, FINAL_FS);
-
-const quadBuf = gl.createBuffer();
-gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
-gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+let pSplat, pRing, pRain, pFinal, quadBuf, ringVao, rainVao, worldGPU, bunnyGPU, carrotGPU, cpu = null;
 
 function makeMeshVAO(mesh) {
   const vao = gl.createVertexArray();
@@ -367,11 +360,6 @@ function makeMeshVAO(mesh) {
   return { vao, count: mesh.count, bufs };
 }
 
-const ringVao = gl.createVertexArray();
-gl.bindVertexArray(ringVao);
-gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
-gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-
 const rRnd = mulberry32(4242);
 const R_COUNT = 240;
 const rSeeds = new Float32Array(R_COUNT * 4);
@@ -379,21 +367,51 @@ for (let i = 0; i < R_COUNT; i++) {
   rSeeds[i * 4] = rRnd(); rSeeds[i * 4 + 1] = rRnd(); rSeeds[i * 4 + 2] = rRnd();
   rSeeds[i * 4 + 3] = i < 180 ? 0 : 1;
 }
-const rainVao = gl.createVertexArray();
-gl.bindVertexArray(rainVao);
-gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
-gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-const rb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, rb);
-gl.bufferData(gl.ARRAY_BUFFER, rSeeds, gl.STATIC_DRAW);
-gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
-gl.vertexAttribDivisor(1, 1);
-gl.bindVertexArray(null);
+
+function initGPU() {
+  pSplat = prog(SPLAT_VS, SPLAT_FS);
+  pRing = prog(RING_VS, RING_FS);
+  pRain = prog(RAIN_VS, RAIN_FS);
+  pFinal = prog(QUAD_VS, FINAL_FS);
+
+  quadBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+
+  ringVao = gl.createVertexArray();
+  gl.bindVertexArray(ringVao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  rainVao = gl.createVertexArray();
+  gl.bindVertexArray(rainVao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const rb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, rb);
+  gl.bufferData(gl.ARRAY_BUFFER, rSeeds, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
+  gl.vertexAttribDivisor(1, 1);
+  gl.bindVertexArray(null);
+  worldGPU = makeMeshVAO(world.mesh);
+  bunnyGPU = makeMeshVAO(bunnyMesh);
+  carrotGPU = makeMeshVAO(carrotMesh);
+}
 
 const world = buildTower();
 for (const p of world.platforms) p.baseSafe = p.safe; // 봉인이 바꾼 값을 되돌릴 때 씁니다.
-const worldGPU = makeMeshVAO(world.mesh);
-const bunnyGPU = makeMeshVAO(buildBunnyKnight());
-const carrotGPU = makeMeshVAO(buildCarrot());
+const bunnyMesh = buildBunnyKnight(), carrotMesh = buildCarrot();
+if (!/[?&]cpu=1/.test(location.search)) {
+  try {
+    gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false });
+    if (gl) { HDR = !!gl.getExtension("EXT_color_buffer_float"); initGPU(); }
+  } catch (e) {
+    console.warn("WebGL2 준비 실패, CPU 로 그립니다.", e);
+    gl = null;
+    const fresh = canvas.cloneNode(false); // 한 번 WebGL 로 연 캔버스에는 2D 로 그릴 수 없습니다.
+    canvas.replaceWith(fresh); canvas = fresh;
+  }
+}
+if (!gl) cpu = makeCpuRenderer(canvas, { world: world.mesh, bunny: bunnyMesh, carrot: carrotMesh }, rSeeds, PAL_STORM, PAL_SUN);
 
 // ------------------------------------------------------------------ 언어
 const store = {
@@ -407,7 +425,7 @@ const tx = (key, vars) => format(S[key], vars);
 
 // ------------------------------------------------------------------ 익명 플레이 지표 (key 가 비면 보내지 않음)
 // 층 하나가 한 판입니다. 내려가면 win, 목숨을 다 잃으면 lose, 그만두면 quit.
-const metrics = createMetrics({ game: "sugar-castle", key: "G-YJ2WB3Q6NX", version: "54", lang: () => lang, muted: () => query.get("debug") === "1" });
+const metrics = createMetrics({ game: "sugar-castle", key: "G-YJ2WB3Q6NX", version: "56", lang: () => lang, muted: () => query.get("debug") === "1" });
 const startFloorRun = () => metrics.start(G.floor + 1, { mode: curMode.id, guide: !!tutorial });
 
 // ------------------------------------------------------------------ 소리
@@ -1581,6 +1599,7 @@ function resize() {
   const aspect = innerWidth / Math.max(innerHeight, 1);
   const outH = 290, outW = Math.round(outH * aspect);
   if (outW === W && outH === H) return;
+  if (cpu) { W = outW; H = outH; cpu.resize(W, H); return; }
   if (sceneFbo) { gl.deleteFramebuffer(sceneFbo); gl.deleteTexture(sceneTex); gl.deleteTexture(sceneDepth); }
   W = outW; H = outH;
   canvas.width = W; canvas.height = H;
@@ -1607,6 +1626,48 @@ function frame(now) {
 
   updateGame(dt);
   draw(dt, t);
+}
+
+// 바닥 링 목록 (그림자 + 우산 봉인 링 + 계단 입구 비콘 + 충격파 + 번개 장판). GPU·CPU 그리기가 같이 씁니다.
+function floorRings(t) {
+  const list = [];
+  let over = false;
+  const drawRing = (x, y, z, rad, c, mode, prog = 0) => list.push({ x, y, z, rad, c, mode, prog, over });
+  let shadowY = -99;
+  for (const p of world.platforms) {
+    if (p.visible >= 0.6 && p.melt < 0.92 && G.px >= p.x0 - 0.2 && G.px <= p.x1 + 0.2 && G.pz >= p.z0 - 0.2 && G.pz <= p.z1 + 0.2 && p.y <= G.py + 0.2) {
+      shadowY = Math.max(shadowY, p.y);
+    }
+  }
+  if (shadowY > -50) {
+    const hDiff = Math.max(0, G.py - shadowY);
+    drawRing(G.px, shadowY, G.pz, Math.max(0.18, 0.38 - hDiff * 0.08), [0.05, 0.03, 0.12, 0.65], 0);
+  }
+  for (const s of world.seals) {
+    if (!s.lit) drawRing(s.x, s.y, s.z, 0.8 + Math.sin(t * 5) * 0.12, [1.2, 0.95, 0.45, 0.85], 1);
+    else drawRing(s.x, s.y, s.z, 1.1, [1.0, 0.92, 0.65, 0.32], 1);
+  }
+  for (const c of world.carrots) {
+    if (c.taken || c.floor !== G.floor) continue;
+    drawRing(c.x, c.y - 0.5, c.z, 0.26 + Math.sin(t * 4 + c.x) * 0.04, [1.15, 0.78, 0.28, 0.38], 1);
+  }
+  const curFloor = world.floors[G.floor];
+  if (G.stairsOpen[G.floor] && curFloor.stairExit) {
+    const g = curFloor.stairExit;
+    drawRing(g.x, g.y, g.z, 0.95 + Math.sin(t * 6) * 0.15, [1.5, 1.18, 0.42, 0.92], 1);
+  }
+  if (G.floor === 9 && curFloor.burrowGate && !G.wonAll) {
+    const g = curFloor.burrowGate;
+    const near = Math.hypot(G.px - g.x, G.pz - g.z) < 3.0;
+    drawRing(g.x, g.y, g.z, (near ? 1.3 : 1.0) + Math.sin(t * 4.5) * 0.12, [1.6, 1.2, 0.5, 0.85], 1);
+  }
+  for (const w of G.waves) drawRing(w.x, w.y, w.z, w.rad, [1.2, 0.95, 0.55, w.alpha], 1);
+  over = true; // 번개 예고는 무엇에도 가려지면 안 됩니다.
+  for (const l of G.lightnings) {
+    const pr = Math.min(1, l.timer / l.dur);
+    drawRing(l.x, l.y, l.z, l.rad, l.struck ? [1.6, 1.8, 2.2, 0.95] : [0.22, 0.02, 0.42, 0.95], 2, pr);
+  }
+  return list;
 }
 
 function draw(dt, t) {
@@ -1652,6 +1713,24 @@ function draw(dt, t) {
     }
   }
 
+  const hop = G.stairRide ? Math.abs(Math.sin(t * 17)) * 0.11 : (G.grounded && Math.hypot(G.vx, G.vz) > 0.3 ? Math.abs(Math.sin(t * 14)) * 0.12 : 0);
+  const squash = G.stairRide ? 1.0 - hop * 0.5 : (G.grounded ? 1.0 - hop * 0.6 : 1.0 + Math.min(0.28, Math.abs(G.vy) * 0.035));
+  const rings = floorRings(t);
+  if (cpu) {
+    const actors = [{ kind: 1, x: G.px, y: G.py + hop, z: G.pz, yaw: G.yaw, squash, glow: G.dashT > 0 ? 1 : 0 }];
+    for (const c of world.carrots) {
+      if (c.taken || c.floor !== G.floor) continue;
+      actors.push({ kind: 2, x: c.x, y: c.y + Math.sin(t * 2.2 + c.x * 2.6 + c.z) * 0.07, z: c.z, yaw: t * 1.3 + c.x + c.z, squash: 1, glow: 0 });
+    }
+    cpu.render({
+      vp, cam, halfH, time: t, sunrise: G.sunrise, flash: Math.max(0, G.flash), player: [G.px, G.py, G.pz], center: G.camTarget,
+      melt: meltArr, frozen: frozArr, vis: visArr, actors, rings,
+      rain: STAGE_INFO[G.floor].rainRate * (1 - G.sunrise), snow: G.weatherIdx === 0, storm: G.weatherIdx === 2 ? 1 : 0,
+    });
+    drawGuide(vp);
+    return;
+  }
+
   gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo);
   gl.viewport(0, 0, sw, sh_);
   gl.clearColor(0.05 + G.sunrise * 0.24, 0.05 + G.sunrise * 0.14, 0.12 + G.sunrise * 0.08, 1);
@@ -1676,8 +1755,6 @@ function draw(dt, t) {
   gl.bindVertexArray(worldGPU.vao);
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, worldGPU.count);
 
-  const hop = G.stairRide ? Math.abs(Math.sin(t * 17)) * 0.11 : (G.grounded && Math.hypot(G.vx, G.vz) > 0.3 ? Math.abs(Math.sin(t * 14)) * 0.12 : 0);
-  const squash = G.stairRide ? 1.0 - hop * 0.5 : (G.grounded ? 1.0 - hop * 0.6 : 1.0 + Math.min(0.28, Math.abs(G.vy) * 0.035));
   gl.uniform1i(pSplat.u.uIsActor, 1);
   gl.uniform3f(pSplat.u.uActorPos, G.px, G.py + hop, G.pz);
   gl.uniform1f(pSplat.u.uActorYaw, G.yaw);
@@ -1716,39 +1793,9 @@ function draw(dt, t) {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
 
-  let shadowY = -99;
-  for (const p of world.platforms) {
-    if (p.visible >= 0.6 && p.melt < 0.92 && G.px >= p.x0 - 0.2 && G.px <= p.x1 + 0.2 && G.pz >= p.z0 - 0.2 && G.pz <= p.z1 + 0.2 && p.y <= G.py + 0.2) {
-      shadowY = Math.max(shadowY, p.y);
-    }
-  }
-  if (shadowY > -50) {
-    const hDiff = Math.max(0, G.py - shadowY);
-    drawRing(G.px, shadowY, G.pz, Math.max(0.18, 0.38 - hDiff * 0.08), [0.05, 0.03, 0.12, 0.65], 0);
-  }
-  for (const s of world.seals) {
-    if (!s.lit) drawRing(s.x, s.y, s.z, 0.8 + Math.sin(t * 5) * 0.12, [1.2, 0.95, 0.45, 0.85], 1);
-    else drawRing(s.x, s.y, s.z, 1.1, [1.0, 0.92, 0.65, 0.32], 1);
-  }
-  for (const c of world.carrots) {
-    if (c.taken || c.floor !== G.floor) continue;
-    drawRing(c.x, c.y - 0.5, c.z, 0.26 + Math.sin(t * 4 + c.x) * 0.04, [1.15, 0.78, 0.28, 0.38], 1);
-  }
-  const curFloor = world.floors[G.floor];
-  if (G.stairsOpen[G.floor] && curFloor.stairExit) {
-    const g = curFloor.stairExit;
-    drawRing(g.x, g.y, g.z, 0.95 + Math.sin(t * 6) * 0.15, [1.5, 1.18, 0.42, 0.92], 1);
-  }
-  if (G.floor === 9 && curFloor.burrowGate && !G.wonAll) {
-    const g = curFloor.burrowGate;
-    const near = Math.hypot(G.px - g.x, G.pz - g.z) < 3.0;
-    drawRing(g.x, g.y, g.z, (near ? 1.3 : 1.0) + Math.sin(t * 4.5) * 0.12, [1.6, 1.2, 0.5, 0.85], 1);
-  }
-  for (const w of G.waves) drawRing(w.x, w.y, w.z, w.rad, [1.2, 0.95, 0.55, w.alpha], 1);
-  gl.disable(gl.DEPTH_TEST); // 번개 예고는 무엇에도 가려지면 안 됩니다.
-  for (const l of G.lightnings) {
-    const pr = Math.min(1, l.timer / l.dur);
-    drawRing(l.x, l.y, l.z, l.rad, l.struck ? [1.6, 1.8, 2.2, 0.95] : [0.22, 0.02, 0.42, 0.95], 2, pr);
+  for (const g of rings) {
+    if (g.over) gl.disable(gl.DEPTH_TEST);
+    drawRing(g.x, g.y, g.z, g.rad, g.c, g.mode, g.prog);
   }
   gl.enable(gl.DEPTH_TEST);
 
@@ -1825,6 +1872,8 @@ if (query.get("debug") === "1") {
     startStairRide, tryDash, findGoal, waypoint,
     jump() { G.jumpBuf = 0.16; },
     get tutorial() { return tutorial; },
+    get renderer() { return cpu ? "cpu" : "webgl2"; },
+    bench(n = 30) { const s = performance.now(); for (let i = 0; i < n; i++) draw(1 / 60, last * 0.001 + i / 60); return (performance.now() - s) / n; },
     step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) updateGame(dt); },
     setWeather(i) { G.weatherIdx = i; G.weatherTimer = WEATHERS[i].dur; updateHud(); },
   };
