@@ -1,10 +1,11 @@
 // sugar-castle/main.js
 // 《녹아내리는 설탕성》 — 이전 버전의 케이크 발판·우산 봉인 UI/액션 + 점성 설탕 녹아내림 + 1→2→3단계 하강 설탕 계단!
-import { buildTower, buildBunnyKnight, buildCarrot, STAGE_INFO, mulberry32, FLOOR_H } from "./stages.js?v=52";
-import { STRINGS, pickLang, format } from "./strings.js?v=52";
-import { GameAudio } from "./audio.js?v=52";
-import { STEPS, createTutorial, currentStep, feed } from "./tutorial.js?v=52";
-import { findGoal, waypoint } from "./nav.js?v=52";
+import { buildTower, buildBunnyKnight, buildCarrot, STAGE_INFO, mulberry32, FLOOR_H } from "./stages.js?v=53";
+import { STRINGS, pickLang, format } from "./strings.js?v=53";
+import { GameAudio } from "./audio.js?v=53";
+import { STEPS, createTutorial, currentStep, feed } from "./tutorial.js?v=53";
+import { findGoal, waypoint } from "./nav.js?v=53";
+import "./metrics.js?v=53";
 
 const $ = (s) => document.querySelector(s);
 const canvas = $("#c");
@@ -404,6 +405,11 @@ let lang = pickLang(query.get("lang"), store.get("sugarCastleLang"), navigator.l
 let S = STRINGS[lang];
 const tx = (key, vars) => format(S[key], vars);
 
+// ------------------------------------------------------------------ 익명 플레이 지표 (key 가 비면 보내지 않음)
+// 층 하나가 한 판입니다. 내려가면 win, 목숨을 다 잃으면 lose, 그만두면 quit.
+const metrics = createMetrics({ game: "sugar-castle", key: "", version: "53", lang: () => lang, muted: () => query.get("debug") === "1" });
+const startFloorRun = () => metrics.start(G.floor + 1, { mode: curMode.id, guide: !!tutorial });
+
 // ------------------------------------------------------------------ 소리
 const sfx = new GameAudio();
 sfx.setMuted(store.get("sugarCastleMuted") === "1");
@@ -568,6 +574,7 @@ function showCard(kicker, title, body, buttons, opts = {}) {
 // ------------------------------------------------------------------ 제목 화면
 function showTitle() {
   clearTimeout(endTimer);
+  metrics.end("quit");
   tutorial = null;
   curMode = MODES[modeIdx];
   resetWorld();
@@ -676,12 +683,13 @@ function showPauseMenu() {
     `${f.story}\n${touch ? S.touchHelp : S.keysHelp}`,
     [
       { label: S.resume, gold: true, wide: true, onClick: resumeGame },
-      { label: S.retryFloor, onClick: () => { setScreen("play"); resetStageOnly(); } },
+      { label: S.retryFloor, onClick: () => { metrics.end("quit", { why: "retry" }); setScreen("play"); resetStageOnly(); startFloorRun(); } },
       { label: S.restart, onClick: () => startGame(0, curMode.id === "secret" ? MODES[modeIdx] : curMode) },
       { label: sfx.muted ? S.soundOff : S.soundOn, onClick: again(toggleSound) },
       { label: sfx.musicMuted ? S.musicOff : S.musicOn, onClick: again(toggleMusic) },
       { label: S.langBtn, onClick: again(toggleLang) },
       { label: touch ? S.ctrlTouch : S.ctrlKeys, onClick: again(() => setTouchMode(!touch, true)) },
+      ...(metrics.ready ? [{ label: metrics.on ? S.statsOn : S.statsOff, wide: true, onClick: again(() => metrics.choose(!metrics.on)) }] : []),
       { label: S.tutorialBtn, onClick: confirmTutorial },
       { label: S.toTitle, onClick: showTitle },
     ],
@@ -726,8 +734,11 @@ function applyStaticText() {
 // ------------------------------------------------------------------ 튜토리얼 (1층 플레이 속 안내)
 function tutorialEvent(event, amount) {
   if (!tutorial) return;
+  const from = STEPS.indexOf(currentStep(tutorial));
   if (!feed(tutorial, event, amount)) return;
-  if (!currentStep(tutorial)) { endTutorial(); showToast(S.tutDone); return; }
+  const next = currentStep(tutorial);
+  for (const step of STEPS.slice(from, next ? STEPS.indexOf(next) : STEPS.length)) metrics.log("tutorial", { step, result: "done" });
+  if (!next) { endTutorial(); showToast(S.tutDone); return; }
   sfx.gate();
   renderTutorial();
 }
@@ -757,6 +768,7 @@ function startGame(floorIdx, modeDef, withTutorial = false) {
   sfx.unlock();
   sfx.start();
   clearTimeout(endTimer);
+  metrics.end("quit");
   curMode = modeDef || MODES[0];
   runMax = floorIdx;
   hideCard();
@@ -764,6 +776,7 @@ function startGame(floorIdx, modeDef, withTutorial = false) {
   if (floorIdx > 0) resetFloor(floorIdx);
   G.hearts = maxHearts();
   tutorial = floorIdx === 0 && (withTutorial || store.get("sugarCastleTutorial") !== "1") ? createTutorial() : null;
+  startFloorRun();
   setScreen("play");
   updateHud();
   renderTutorial();
@@ -833,6 +846,7 @@ let endTimer = 0;
 function winGame() {
   if (G.wonAll) return;
   G.wonAll = true;
+  metrics.end("win", { hearts: G.hearts, total: Math.round(G.totalTime) });
   G.playing = false;
   G.lightnings = [];
   sfx.win();
@@ -937,7 +951,7 @@ document.addEventListener("visibilitychange", () => {
 
 $("#btn-pause").addEventListener("click", (e) => { e.currentTarget.blur(); sfx.click(); pauseGame(); });
 $("#btn-stairs").addEventListener("click", (e) => { e.currentTarget.blur(); startStairRide(); });
-$("#tut-skip").addEventListener("click", (e) => { e.currentTarget.blur(); sfx.click(); endTutorial(); });
+$("#tut-skip").addEventListener("click", (e) => { e.currentTarget.blur(); sfx.click(); metrics.log("tutorial", { step: currentStep(tutorial), result: "skip" }); endTutorial(); });
 $("#t-start").addEventListener("click", (e) => { e.currentTarget.blur(); startGame(0, MODES[modeIdx]); });
 $("#t-continue").addEventListener("click", (e) => { e.currentTarget.blur(); startGame(Math.min(9, progress.maxFloor), MODES[modeIdx]); });
 $("#t-mode").addEventListener("click", (e) => { e.currentTarget.blur(); sfx.click(); showModes(); });
@@ -1054,6 +1068,7 @@ function damagePlayer(reason) {
     returnToSafe();
   } else {
     G.hearts = 0;
+    metrics.end("lose", { why: reason === S.zapped ? "lightning" : "fall" });
     sfx.gameOver();
     setScreen("over");
     const n = Math.min(9, runMax);
@@ -1262,6 +1277,7 @@ function walkOnStairs(dt, wx, wz) {
 
 // 계단 아래에 닿으면 다음 층의 가장 가까운 발판 위에 안전하게 섭니다.
 function descendFloor() {
+  metrics.end("win", { hearts: G.hearts });
   G.floor += 1;
   runMax = Math.max(runMax, G.floor);
   if (G.floor > progress.maxFloor) { progress.maxFloor = Math.min(9, G.floor); saveProgress(); }
@@ -1297,6 +1313,7 @@ function descendFloor() {
   G.enterT = 0;
   sfx.descend();
   tutorialEvent("stairs");
+  startFloorRun();
   if (G.floor > 1) showToast(`🏡 ${S.floors[G.floor].sub}`);
   updateHud();
 }
