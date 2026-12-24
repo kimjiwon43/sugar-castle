@@ -1,11 +1,11 @@
 // sugar-castle/main.js
 // 《녹아내리는 설탕성》 — 이전 버전의 케이크 발판·우산 봉인 UI/액션 + 점성 설탕 녹아내림 + 1→2→3단계 하강 설탕 계단!
-import { buildTower, buildBunnyKnight, buildCarrot, STAGE_INFO, mulberry32, FLOOR_H } from "./stages.js?v=53";
-import { STRINGS, pickLang, format } from "./strings.js?v=53";
-import { GameAudio } from "./audio.js?v=53";
-import { STEPS, createTutorial, currentStep, feed } from "./tutorial.js?v=53";
-import { findGoal, waypoint } from "./nav.js?v=53";
-import "./metrics.js?v=53";
+import { buildTower, buildBunnyKnight, buildCarrot, STAGE_INFO, mulberry32, FLOOR_H } from "./stages.js?v=54";
+import { STRINGS, pickLang, format } from "./strings.js?v=54";
+import { GameAudio } from "./audio.js?v=54";
+import { STEPS, createTutorial, currentStep, feed } from "./tutorial.js?v=54";
+import { findGoal, waypoint } from "./nav.js?v=54";
+import "./metrics.js?v=54";
 
 const $ = (s) => document.querySelector(s);
 const canvas = $("#c");
@@ -407,7 +407,7 @@ const tx = (key, vars) => format(S[key], vars);
 
 // ------------------------------------------------------------------ 익명 플레이 지표 (key 가 비면 보내지 않음)
 // 층 하나가 한 판입니다. 내려가면 win, 목숨을 다 잃으면 lose, 그만두면 quit.
-const metrics = createMetrics({ game: "sugar-castle", key: "", version: "53", lang: () => lang, muted: () => query.get("debug") === "1" });
+const metrics = createMetrics({ game: "sugar-castle", key: "G-YJ2WB3Q6NX", version: "54", lang: () => lang, muted: () => query.get("debug") === "1" });
 const startFloorRun = () => metrics.start(G.floor + 1, { mode: curMode.id, guide: !!tutorial });
 
 // ------------------------------------------------------------------ 소리
@@ -689,7 +689,7 @@ function showPauseMenu() {
       { label: sfx.musicMuted ? S.musicOff : S.musicOn, onClick: again(toggleMusic) },
       { label: S.langBtn, onClick: again(toggleLang) },
       { label: touch ? S.ctrlTouch : S.ctrlKeys, onClick: again(() => setTouchMode(!touch, true)) },
-      ...(metrics.ready ? [{ label: metrics.on ? S.statsOn : S.statsOff, wide: true, onClick: again(() => metrics.choose(!metrics.on)) }] : []),
+      ...(metrics.ready ? [{ label: metrics.on ? S.statsOn : S.statsOff, wide: true, onClick: again(() => metrics.choose(!metrics.on)) }, { label: S.privacy, wide: true, onClick: () => window.open("privacy.html", "_blank", "noopener") }] : []),
       { label: S.tutorialBtn, onClick: confirmTutorial },
       { label: S.toTitle, onClick: showTitle },
     ],
