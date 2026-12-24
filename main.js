@@ -1,6 +1,10 @@
 // sugar-castle/main.js
 // 《녹아내리는 설탕성》 — 이전 버전의 케이크 발판·우산 봉인 UI/액션 + 점성 설탕 녹아내림 + 1→2→3단계 하강 설탕 계단!
-import { buildTower, buildBunnyKnight, buildCarrot, STAGE_INFO, mulberry32, FLOOR_H } from "./stages.js?v=51";
+import { buildTower, buildBunnyKnight, buildCarrot, STAGE_INFO, mulberry32, FLOOR_H } from "./stages.js?v=52";
+import { STRINGS, pickLang, format } from "./strings.js?v=52";
+import { GameAudio } from "./audio.js?v=52";
+import { STEPS, createTutorial, currentStep, feed } from "./tutorial.js?v=52";
+import { findGoal, waypoint } from "./nav.js?v=52";
 
 const $ = (s) => document.querySelector(s);
 const canvas = $("#c");
@@ -76,110 +80,6 @@ function fbo(color, depth) {
   if (depth) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
   return f;
 }
-
-// ------------------------------------------------------------------ Web Audio
-// 모든 효과음은 여기서 만듭니다. (외부 오디오 파일 없이 브라우저가 직접 합성)
-class GameAudio {
-  constructor() {
-    this.ctx = null;
-    this.master = null;
-    this.muted = false;
-    this.noiseBuf = null;
-  }
-  ensure() {
-    if (!this.ctx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return null;
-      this.ctx = new AC();
-      this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 1;
-      this.master.connect(this.ctx.destination);
-    }
-    if (this.ctx.state === "suspended") this.ctx.resume();
-    return this.ctx;
-  }
-  setMuted(m) {
-    this.muted = !!m;
-    if (this.master) this.master.gain.value = this.muted ? 0 : 1;
-  }
-  // 잡음 효과 (천둥·착지·대시 바람·발판 균열)
-  noise(dur = 0.4, vol = 0.1, freq = 900, q = 0.8, sweepTo = null, delay = 0) {
-    const ctx = this.ensure();
-    if (!ctx || this.muted) return;
-    if (!this.noiseBuf) {
-      const len = Math.floor(ctx.sampleRate * 1.2);
-      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-      const d = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-      this.noiseBuf = buf;
-    }
-    const now = ctx.currentTime + delay;
-    const src = ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
-    const flt = ctx.createBiquadFilter(); flt.type = "lowpass"; flt.frequency.setValueAtTime(freq, now);
-    if (sweepTo) flt.frequency.exponentialRampToValueAtTime(sweepTo, now + dur);
-    flt.Q.value = q;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(vol, now + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
-    src.connect(flt); flt.connect(g); g.connect(this.master);
-    src.start(now); src.stop(now + dur + 0.05);
-  }
-  tone(freq, type = "sine", vol = 0.1, dur = 0.25, freqEnd = null, delay = 0) {
-    const ctx = this.ensure();
-    if (!ctx || this.muted) return;
-    const now = ctx.currentTime + delay;
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = type; o.frequency.setValueAtTime(freq, now);
-    if (freqEnd) o.frequency.exponentialRampToValueAtTime(freqEnd, now + dur);
-    g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(vol, now + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
-    o.connect(g); g.connect(this.master);
-    o.start(now); o.stop(now + dur + 0.04);
-  }
-  seq(notes, type = "sine", vol = 0.1, dur = 0.4, gap = 80) {
-    notes.forEach((f, i) => this.tone(f, type, vol, dur, null, (i * gap) / 1000));
-  }
-  click() { this.tone(680, "triangle", 0.085, 0.075, 1040); }
-  start() { this.seq([523.25, 659.25, 783.99], "triangle", 0.095, 0.22, 70); }
-  jump() { this.tone(360, "triangle", 0.11, 0.16, 680); this.noise(0.08, 0.035, 1800, 0.6, 900); }
-  land(power = 1) {
-    const p = Math.max(0.5, Math.min(1, power));
-    this.tone(150, "sine", 0.13 * p, 0.12, 70);
-    this.noise(0.1, 0.075 * p, 520, 0.7, 170);
-  }
-  step() { this.tone(230, "triangle", 0.065, 0.06, 150); }
-  dash() {
-    this.tone(820, "sine", 0.10, 0.22, 420);
-    this.tone(1240, "triangle", 0.06, 0.18, 980);
-    this.noise(0.2, 0.06, 2600, 0.6, 600);
-  }
-  dashDeny() { this.tone(170, "square", 0.06, 0.1, 130); }
-  piano(f) { this.tone(f, "sine", 0.11, 0.75); this.tone(f * 2, "triangle", 0.035, 0.45); }
-  seal() { this.seq([523.25, 659.25, 783.99, 1046.5], "sine", 0.1, 0.7, 70); }
-  stairs() { this.seq([440, 523.25, 659.25, 783.99, 1046.5], "triangle", 0.10, 0.45, 110); this.noise(0.5, 0.04, 900, 0.6, 3200); }
-  descend() { this.seq([783.99, 659.25, 523.25, 392], "triangle", 0.085, 0.3, 75); }
-  stairStart() { this.tone(620, "sine", 0.08, 0.6, 920); this.noise(0.45, 0.055, 1500, 0.6, 420); }
-  hurt() { this.tone(240, "sawtooth", 0.09, 0.26, 95); this.noise(0.14, 0.05, 1200, 0.8, 300); }
-  gameOver() { this.seq([392, 329.63, 261.63, 196], "sawtooth", 0.095, 0.5, 170); this.noise(0.25, 0.05, 900, 0.7, 160); }
-  carrot() { this.tone(880, "triangle", 0.105, 0.12, 1320); this.tone(1320, "sine", 0.07, 0.16, 1760, 0.05); }
-  lifeUp() { this.seq([659.25, 783.99, 1046.5, 1318.5], "sine", 0.09, 0.5, 80); }
-  thunder() { this.tone(95, "sawtooth", 0.12, 0.55, 38); this.noise(0.75, 0.12, 650, 0.5, 80); }
-  warn() { this.tone(520, "square", 0.065, 0.12, 780); }
-  crack() { this.noise(0.13, 0.12, 1700, 1.1, 420); this.tone(190, "square", 0.055, 0.09, 120); }
-  weather(id) {
-    if (id === 2) { this.thunder(); return; }
-    if (id === 0) { this.tone(1046.5, "sine", 0.075, 0.5); this.tone(1318.5, "sine", 0.06, 0.5, null, 0.09); }
-    else this.noise(0.5, 0.17, 3000, 0.7, 900);
-  }
-  gate() { this.seq([659.25, 880, 1108.73], "sine", 0.07, 0.28, 60); }
-  win() { this.seq([523.25, 659.25, 783.99, 1046.5, 1318.5], "triangle", 0.11, 1.1, 110); this.noise(0.9, 0.04, 1200, 0.5, 4200, 0.2); }
-}
-const sfx = new GameAudio();
-let soundMuted = false;
-try { soundMuted = localStorage.getItem("sugarCastleMuted") === "1"; } catch (e) {}
-sfx.setMuted(soundMuted);
 
 // ------------------------------------------------------------------ 셰이더
 // 48개 블록 각각의 실시간 점성 설탕 녹아내림(uMelt) + 계단 생성 팝인(uVis) 지원!
@@ -307,7 +207,7 @@ uniform vec3 uPos;
 uniform float uRad;
 out vec2 vQ;
 void main() {
-  vec3 wp = uPos + vec3(aQ.x * uRad, 0.03, aQ.y * uRad);
+  vec3 wp = uPos + vec3(aQ.x * uRad, 0.15, aQ.y * uRad); // 발판 점 위로 올립니다.
   gl_Position = uVP * vec4(wp, 1.0);
   vQ = aQ;
 }`;
@@ -489,59 +389,62 @@ gl.vertexAttribDivisor(1, 1);
 gl.bindVertexArray(null);
 
 const world = buildTower();
+for (const p of world.platforms) p.baseSafe = p.safe; // 봉인이 바꾼 값을 되돌릴 때 씁니다.
 const worldGPU = makeMeshVAO(world.mesh);
 const bunnyGPU = makeMeshVAO(buildBunnyKnight());
 const carrotGPU = makeMeshVAO(buildCarrot());
 
-// 날씨 시스템: 0 = ❄ 함박눈 (0.25x 천천히 녹음), 1 = 🌧 밤비 (1.0x 보통), 2 = ⛈ 폭풍우 (2.6x 급속 용해!)
+// ------------------------------------------------------------------ 언어
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+};
+const query = new URLSearchParams(location.search);
+let lang = pickLang(query.get("lang"), store.get("sugarCastleLang"), navigator.language);
+let S = STRINGS[lang];
+const tx = (key, vars) => format(S[key], vars);
+
+// ------------------------------------------------------------------ 소리
+const sfx = new GameAudio();
+sfx.setMuted(store.get("sugarCastleMuted") === "1");
+// 음악 설정이 없던 사람이 소리를 꺼 두었다면 음악도 끈 채 시작합니다.
+sfx.setMusicMuted((store.get("sugarCastleMusic") ?? (sfx.muted ? "0" : "1")) === "0");
+for (const ev of ["pointerdown", "keydown", "touchend"]) addEventListener(ev, () => sfx.unlock(), true);
+
+// 날씨 시스템: 0 = 함박눈 (0.25x), 1 = 밤비 (1.0x), 2 = 폭풍우 (2.6x)
 const WEATHERS = [
-  { id: 0, cls: "snow",  label: "❄ 함박눈 · 거의 안 녹음 (0.25x)", meltMul: 0.25, dur: 11.0, toast: "❄ 함박눈이 내립니다! 설탕이 천천히 녹아요!" },
-  { id: 1, cls: "",      label: "🌧 밤비 · 보통 용해 (1.0x)",       meltMul: 1.00, dur: 10.0, toast: "🌧 밤비가 내리기 시작합니다." },
-  { id: 2, cls: "storm", label: "⛈ 폭풍우 · 급속 용해! (2.6x)",    meltMul: 2.60, dur: 7.5,  toast: "⛈ 폭풍우가 쏟아집니다! 발판이 엄청 빨리 녹아요!" },
+  { id: 0, cls: "snow",  meltMul: 0.25, dur: 11.0 },
+  { id: 1, cls: "",      meltMul: 1.00, dur: 10.0 },
+  { id: 2, cls: "storm", meltMul: 2.60, dur: 7.5 },
 ];
 
 // 목숨은 1층부터 10층까지 합쳐 5개! (층을 내려가도 리셋되지 않습니다)
 const MAX_HEARTS = 5;
-// 층에 도착할 때마다 보여 주는 "집으로 가는 여정" 한 줄
-const HOME_LINES = [
-  "집으로 가는 첫 번째 계단",
-  "피아노 다리를 건너 집으로",
-  "눈 내리는 테라스를 지나 집으로",
-  "하트섬을 건너 집으로",
-  "촛불 회랑을 지나 집으로",
-  "쇼팽의 노래를 따라 집으로",
-  "진주 아치를 지나 집으로",
-  "폭풍의 쌍둥이 탑을 넘어 집으로",
-  "천사의 첨탑에서 집으로",
-  "다시, 내 집 토끼굴",
-];
 
 // ------------------------------------------------------------------ 진행 저장 · 모드 · 순위표
 const PROGRESS_KEY = "sugarCastleProgress";
 const BOARD_KEY = "sugarCastleBoard";
-// 도달한 층 / 완주 횟수 / 최고 기록을 브라우저에 저장합니다.
 const progress = { maxFloor: 0, clears: 0, bestTime: 0, bestRank: "", name: "" };
 try {
-  const raw = localStorage.getItem(PROGRESS_KEY);
+  const raw = store.get(PROGRESS_KEY);
   if (raw) Object.assign(progress, JSON.parse(raw));
 } catch (e) {}
-function saveProgress() {
-  try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress)); } catch (e) {}
-}
+function saveProgress() { store.set(PROGRESS_KEY, JSON.stringify(progress)); }
 
-// 도전 모드
 const MODES = [
-  { id: "normal",   label: "🍬 일반",  tip: "목숨 5 · 기본 용해", hearts: 5, melt: 1.0, lifeUp: true },
-  { id: "oneheart", label: "💔 하트 1", tip: "목숨 1 · 당근은 점수만", hearts: 1, melt: 1.0, lifeUp: false },
-  { id: "storm",    label: "⛈ 폭풍",  tip: "목숨 3 · 용해 2배", hearts: 3, melt: 2.0, lifeUp: true },
+  { id: "normal",   hearts: 5, melt: 1.0, lifeUp: true },
+  { id: "oneheart", hearts: 1, melt: 1.0, lifeUp: false },
+  { id: "storm",    hearts: 3, melt: 2.0, lifeUp: true },
 ];
 // 완주 1회 뒤 열리는 비밀 층 (9층 폭풍 첨탑부터 시작)
-const SECRET_MODE = { id: "secret", label: "🌙 비밀 층", tip: "목숨 1 · 용해 1.8배", hearts: 1, melt: 1.8, lifeUp: false };
+const SECRET_MODE = { id: "secret", hearts: 1, melt: 1.8, lifeUp: false };
 let modeIdx = 0;
 let curMode = MODES[0];
 // 이번 판에서 내려간 가장 깊은 층 (다시 도전할 때 여기서 시작)
 let runMax = 0;
+let tutorial = null; // 1층 안내 중이면 상태 객체
 
+const modeText = (id) => S.modes[id] || { label: id, tip: "" };
 function maxHearts() { return Math.max(1, curMode.hearts || MAX_HEARTS); }
 function fmtTime(t) {
   const mm = String(Math.floor(t / 60)).padStart(2, "0");
@@ -550,26 +453,21 @@ function fmtTime(t) {
 }
 
 // ---- 순위표 (이 브라우저 기록 + 친구 기록 코드)
-function playerName() { return progress.name || "🐇 토끼"; }
+// 예전 버전이 저장한 기본 이름은 현재 언어의 기본 이름으로 보여 줍니다.
+const displayName = (n) => (!n || n === "🐇 토끼" ? `🐇 ${S.defaultName}` : n);
 function loadBoard() {
   try {
-    const a = JSON.parse(localStorage.getItem(BOARD_KEY) || "[]");
+    const a = JSON.parse(store.get(BOARD_KEY) || "[]");
     return Array.isArray(a) ? a : [];
   } catch (e) { return []; }
 }
-function saveBoard(list) {
-  try { localStorage.setItem(BOARD_KEY, JSON.stringify(list.slice(0, 50))); } catch (e) {}
-}
+function saveBoard(list) { store.set(BOARD_KEY, JSON.stringify(list.slice(0, 50))); }
 function addRecord(t, rank, modeId) {
   const list = loadBoard();
-  list.push({ name: playerName(), t: Math.round(t * 10) / 10, rank, mode: modeId, date: Date.now() });
+  list.push({ name: progress.name || "", t: Math.round(t * 10) / 10, rank, mode: modeId, date: Date.now() });
   list.sort((a, b) => a.t - b.t);
   saveBoard(list);
   return list;
-}
-function modeLabel(id) {
-  const m = MODES.find((x) => x.id === id);
-  return m ? m.label : id === SECRET_MODE.id ? SECRET_MODE.label : id;
 }
 // 친구에게 보낼 기록 코드 (이름·시간·등급·모드 5개)
 function makeCode() {
@@ -584,78 +482,21 @@ function readCode(str) {
   } catch (e) { return []; }
 }
 function copyText(t) {
-  try { navigator.clipboard.writeText(t); return; } catch (e) {}
+  try { navigator.clipboard.writeText(t).catch(() => {}); return; } catch (e) {}
   try {
     const ta = document.createElement("textarea");
     ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
   } catch (e) {}
 }
 
-function showBoard(msg = "") {
-  const rows = [...loadBoard()].sort((a, b) => a.t - b.t).slice(0, 10);
-  const list = rows.length
-    ? rows.map((r, i) => `${i + 1}. ${r.name} · ${fmtTime(r.t)} · RANK ${r.rank} · ${modeLabel(r.mode)}`).join("\n")
-    : "아직 기록이 없습니다.\n10층 토끼굴까지 완주하면 여기에 기록이 쌓입니다.";
-  const best = progress.bestTime > 0
-    ? `\n\n내 최고 ${fmtTime(progress.bestTime)} · RANK ${progress.bestRank} · 완주 ${progress.clears}회`
-    : "";
-  showCard("🏆 SUGAR CASTLE RANKING", "순위표", `${msg}${list}${best}\n\n이름: ${playerName()}`, [
-    {
-      label: "✏ 이름 바꾸기",
-      onClick: () => {
-        const n = prompt("순위표에 표시할 이름 (12자까지)", playerName());
-        if (n && n.trim()) { progress.name = n.trim().slice(0, 12); saveProgress(); }
-        showBoard();
-      },
-    },
-    {
-      label: "📋 내 기록 코드",
-      onClick: () => {
-        const c = makeCode();
-        copyText(c);
-        showBoard(`기록 코드를 복사했습니다. 친구에게 보내세요.\n${c}\n\n`);
-      },
-    },
-    {
-      label: "📥 친구 기록 코드",
-      onClick: () => {
-        const c = prompt("친구 기록 코드를 붙여넣으세요");
-        if (!c) { showBoard(); return; }
-        const arr = readCode(c);
-        if (!arr.length) { showBoard("코드를 읽을 수 없습니다. 다시 확인해 주세요.\n\n"); return; }
-        const list2 = loadBoard();
-        for (const r of arr) {
-          list2.push({
-            name: String(r[0] || "친구").slice(0, 12), t: Number(r[1]) || 9999,
-            rank: String(r[2] || "-"), mode: String(r[3] || "normal"), date: Date.now(),
-          });
-        }
-        list2.sort((a, b) => a.t - b.t);
-        saveBoard(list2);
-        showBoard(`${arr.length}개 기록을 추가했습니다.\n\n`);
-      },
-    },
-    { label: "◀ 돌아가기", gold: true, onClick: () => startMenu() },
-  ]);
-}
-
-function showFloorSelect() {
-  const top = Math.min(9, progress.maxFloor);
-  const btns = [];
-  for (let i = 0; i <= top; i++) {
-    btns.push({ label: `${i + 1}층`, onClick: () => startGame(i, MODES[modeIdx]) });
-  }
-  btns.push({ label: "◀ 돌아가기", onClick: () => startMenu() });
-  showCard("FLOOR SELECT", "🗺 층 선택", `가 본 층부터 바로 시작합니다.\n지금 열린 층: 1 ~ ${top + 1}층\n모드: ${MODES[modeIdx].label}`, btns);
-}
-
 // ------------------------------------------------------------------ 게임 상태
 const G = {
+  screen: "title", // title | play | pause | over | end
   floor: 0,
-  weatherIdx: 1, // 밤비로 시작 -> 함박눈 -> 폭풍우 순환!
+  weatherIdx: 1,
   weatherTimer: 9.0,
   stairsOpen: new Array(10).fill(false),
-  stairAnim: new Array(10).fill(0), // 황금 계단이 한 칸씩 짠! 하고 만들어지는 진행도
+  stairAnim: new Array(10).fill(0),
   playing: false,
   wonAll: false,
   sunrise: 0,
@@ -688,142 +529,245 @@ const G = {
   gateCharge: false,
 };
 
+function setScreen(name) {
+  G.screen = name;
+  G.playing = name === "play";
+  document.body.dataset.screen = name;
+  if (name !== "play") { keys.clear(); resetStick(); $("#toast").classList.remove("show"); }
+}
+
 function showToast(msg) {
   const el = $("#toast");
   el.textContent = msg;
   el.classList.add("show");
   clearTimeout(el._t);
-  el._t = setTimeout(() => el.classList.remove("show"), 1900);
+  el._t = setTimeout(() => el.classList.remove("show"), 2200);
 }
 
-// 카드에 버튼 여러 개를 넣을 수 있는 공통 함수
-function showCard(kicker, title, body, buttons) {
+// ------------------------------------------------------------------ 카드(메뉴·결과)
+let cardBack = null; // Esc 를 누르면 실행
+function hideCard() { $("#overlay").classList.add("hidden"); cardBack = null; }
+function showCard(kicker, title, body, buttons, opts = {}) {
   $("#card-kicker").textContent = kicker;
   $("#card-title").textContent = title;
   $("#card-body").textContent = body;
   const btns = $("#card-btns");
   btns.innerHTML = "";
+  btns.className = opts.grid ? "btns grid" : "btns";
   for (const b of buttons) {
     const el = document.createElement("button");
-    if (b.gold) el.className = "gold";
+    el.className = [b.gold ? "gold" : "", b.wide ? "wide" : ""].join(" ").trim();
     el.textContent = b.label;
-    el.onclick = () => { $("#overlay").classList.add("hidden"); b.onClick(); };
+    el.onclick = () => { sfx.click(); hideCard(); b.onClick(); };
     btns.appendChild(el);
   }
+  cardBack = opts.back || null;
   $("#overlay").classList.remove("hidden");
 }
 
-function showOverlay(kicker, title, body, btnLabel, onClick) {
-  showCard(kicker, title, body, [{ label: btnLabel, gold: true, onClick }]);
+// ------------------------------------------------------------------ 제목 화면
+function showTitle() {
+  clearTimeout(endTimer);
+  tutorial = null;
+  curMode = MODES[modeIdx];
+  resetWorld();
+  // 제목 화면의 성은 황금 계단까지 보이게 둡니다.
+  for (const p of world.platforms) p.visible = 1;
+  G.weatherIdx = 1;
+  G.weatherTimer = WEATHERS[1].dur;
+  hideCard();
+  setScreen("title");
+  renderTitle();
+}
+function renderTitle() {
+  $("#logo-top").textContent = S.logoTop;
+  $("#logo-main").textContent = S.logoMain;
+  $("#tagline").textContent = S.tagline;
+  $("#t-start").textContent = S.start;
+  const cont = $("#t-continue");
+  cont.style.display = progress.maxFloor > 0 ? "" : "none";
+  cont.textContent = tx("cont", { n: Math.min(9, progress.maxFloor) + 1 });
+  $("#t-mode").textContent = tx("mode", { mode: modeText(MODES[modeIdx].id).label });
+  $("#t-board").textContent = S.board;
+  $("#t-lang").textContent = S.langBtn;
+  $("#t-record").textContent = progress.bestTime > 0
+    ? tx("record", { time: fmtTime(progress.bestTime), rank: progress.bestRank, clears: progress.clears })
+    : "";
 }
 
-// ------------------------------------------------------------------ 튜토리얼
-const TUTORIAL_STEPS = [
-  {
-    kicker: "TUTORIAL 1/4 · 움직이기",
-    title: "🐇 토끼를 움직여요",
-    body: "W A S D 로 이동합니다. (화면 기준)\nSpace 점프 · Shift 설탕 대시\nQ / E 또는 마우스 드래그로 카메라를 돌립니다.\n\n📱 폰에서는 왼쪽 조이스틱으로 이동하고\n오른쪽 ⤒ 점프 · ⚡ 대시 버튼을 누릅니다.\n\n발판은 비에 조금씩 녹습니다.\n당근을 먹으면 목숨을 지킬 수 있어요!",
-  },
-  {
-    kicker: "TUTORIAL 2/4 · 우산 봉인",
-    title: "☂ 우산 봉인을 켜세요",
-    body: "반짝이는 우산 가까이 걸어가면 봉인이 켜집니다.\n그 층의 우산 봉인을 모두 켜면\n황금 설탕 계단이 짠! 하고 나타납니다.\n\n설탕 대시(Shift)는 주변 발판을 잠시 굳혀 줍니다.",
-  },
-  {
-    kicker: "TUTORIAL 3/4 · 황금 계단",
-    title: "🪜 계단은 직접 걸어 내려가요",
-    body: "열린 계단 입구에서 앞으로 걸으면\n한 칸씩 안전하게 내려갑니다. (S로 뒤로)\n계단 위에서는 떨어지지 않고 점프도 멈춥니다.\n\n맨 아래 칸을 밟으면 다음 층입니다.",
-  },
-  {
-    kicker: "TUTORIAL 4/4 · 당근과 목숨",
-    title: "🥕 당근 5개 = 목숨 +1",
-    body: "목숨은 1층부터 10층까지 합쳐 5개입니다.\n층을 내려가도 목숨은 리셋되지 않습니다.\n\n🥕 당근을 5개 먹으면 목숨이 1개 늘어납니다.\n둥근 설탕 섬 위에도 당근이 있으니 올라가 보세요!",
-  },
-];
-let tutorialSeen = false;
-
-try {
-  tutorialSeen = localStorage.getItem("sugarCastleTutorial") === "1";
-} catch (e) {
-  tutorialSeen = false;
-}
-
-// startAfter: 튜토리얼을 마친 뒤 실행할 함수 (없으면 게임으로 복귀)
-function showTutorial(startAfter = null, resumePlaying = false) {
-  let step = 0;
-  const finish = () => {
-    $("#overlay").classList.add("hidden");
-    tutorialSeen = true;
-    try { localStorage.setItem("sugarCastleTutorial", "1"); } catch (e) {}
-    if (startAfter) startAfter();
-    else if (resumePlaying) G.playing = true;
-  };
-  const render = () => {
-    const s = TUTORIAL_STEPS[step];
-    $("#card-kicker").textContent = s.kicker;
-    $("#card-title").textContent = s.title;
-    $("#card-body").textContent = s.body;
-    const btns = $("#card-btns");
-    btns.innerHTML = "";
-    if (step > 0) {
-      const p = document.createElement("button");
-      p.textContent = "◀ 이전";
-      p.onclick = () => { step--; render(); };
-      btns.appendChild(p);
-    }
-    const skip = document.createElement("button");
-    skip.textContent = "건너뛰기";
-    skip.onclick = finish;
-    btns.appendChild(skip);
-    const next = document.createElement("button");
-    next.className = "gold";
-    next.textContent = step === TUTORIAL_STEPS.length - 1 ? "▶ 시작!" : "다음 ▶";
-    next.onclick = () => {
-      if (step < TUTORIAL_STEPS.length - 1) { step++; render(); } else finish();
-    };
-    btns.appendChild(next);
-    $("#overlay").classList.remove("hidden");
-  };
-  render();
-}
-
-// 시작 화면: 이어하기 · 층 선택 · 모드 · 순위표
-function startMenu() {
-  G.playing = false;
-  if (!tutorialSeen) { showTutorial(() => startMenu()); return; }
-  const m = MODES[modeIdx];
-  const rec = progress.bestTime > 0
-    ? `최고 기록 ${fmtTime(progress.bestTime)} · RANK ${progress.bestRank} · 완주 ${progress.clears}회`
-    : "아직 완주 기록이 없습니다";
-  const body = `${STAGE_INFO[0].story}\n\n${rec}\n현재 모드: ${m.label} — ${m.tip}`;
-  const btns = [{ label: "▶ 1층부터 시작", gold: true, onClick: () => startGame(0, m) }];
-  if (progress.maxFloor > 0) {
-    const n = Math.min(9, progress.maxFloor);
-    btns.push({ label: `↩ ${n + 1}층부터 이어하기`, onClick: () => startGame(n, MODES[0]) });
-    btns.push({ label: "🗺 층 선택", onClick: () => showFloorSelect() });
+function showModes() {
+  const btns = MODES.map((m, i) => ({
+    label: `${modeText(m.id).label} — ${modeText(m.id).tip}`, gold: i === modeIdx, wide: true,
+    onClick: () => { modeIdx = i; showTitle(); },
+  }));
+  if (progress.clears > 0) {
+    btns.push({ label: `${modeText("secret").label} — ${modeText("secret").tip}`, wide: true, onClick: () => startGame(8, SECRET_MODE) });
   }
-  if (progress.clears > 0) btns.push({ label: "🌙 비밀 층 · 폭풍의 첨탑", onClick: () => startGame(8, SECRET_MODE) });
-  btns.push({ label: `🎯 모드: ${m.label}`, onClick: () => { modeIdx = (modeIdx + 1) % MODES.length; startMenu(); } });
-  btns.push({ label: "🏆 순위표", onClick: () => showBoard() });
-  btns.push({ label: "🎓 튜토리얼", onClick: () => showTutorial(() => startMenu()) });
-  showCard("A RABBIT'S JOURNEY HOME", "🍬 집으로 가는 설탕성", body, btns);
+  if (progress.maxFloor > 0) btns.push({ label: S.floorSelect, onClick: showFloorSelect });
+  btns.push({ label: S.replayTutorial, onClick: () => startGame(0, MODES[modeIdx], true) });
+  btns.push({ label: S.back, wide: true, onClick: showTitle });
+  showCard("MODE", S.modesTitle, S.modesBody, btns, { grid: true, back: showTitle });
 }
 
-// 선택한 층 · 모드로 게임을 시작합니다.
-function startGame(floorIdx, modeDef) {
-  sfx.ensure();
+function showFloorSelect() {
+  const top = Math.min(9, progress.maxFloor);
+  const btns = [];
+  for (let i = 0; i <= top; i++) btns.push({ label: tx("floorN", { n: i + 1 }), onClick: () => startGame(i, MODES[modeIdx]) });
+  btns.push({ label: S.back, onClick: showModes });
+  showCard("FLOOR SELECT", S.floorSelect, tx("floorSelectBody", { top: top + 1 }), btns, { back: showModes });
+}
+
+function showBoard(msg = "") {
+  const rows = [...loadBoard()].sort((a, b) => a.t - b.t).slice(0, 10);
+  const list = rows.length
+    ? rows.map((r, i) => `${i + 1}. ${displayName(r.name)} · ${fmtTime(r.t)} · ${r.rank} · ${modeText(r.mode).label}`).join("\n")
+    : S.boardEmpty;
+  const head = msg ? `${msg}\n\n` : "";
+  showCard("SUGAR CASTLE RANKING", S.boardTitle, `${head}${list}\n\n${tx("myName", { name: displayName(progress.name) })}`, [
+    { label: S.rename, onClick: () => {
+      const n = prompt(S.renamePrompt, displayName(progress.name));
+      if (n && n.trim()) { progress.name = n.trim().slice(0, 12); saveProgress(); }
+      showBoard();
+    } },
+    { label: S.copyCode, onClick: () => {
+      const c = makeCode();
+      copyText(c);
+      showBoard(tx("codeCopied", { code: c }));
+    } },
+    { label: S.friendCode, onClick: () => {
+      const c = prompt(S.friendPrompt);
+      if (!c) { showBoard(); return; }
+      const arr = readCode(c);
+      if (!arr.length) { showBoard(S.codeBad); return; }
+      const list2 = loadBoard();
+      for (const r of arr) {
+        list2.push({
+          name: String(r[0] || S.friend).slice(0, 12), t: Number(r[1]) || 9999,
+          rank: String(r[2] || "-").slice(0, 2), mode: String(r[3] || "normal").slice(0, 10), date: Date.now(),
+        });
+      }
+      list2.sort((a, b) => a.t - b.t);
+      saveBoard(list2);
+      showBoard(tx("codeAdded", { n: arr.length }));
+    } },
+    { label: S.back, gold: true, onClick: showTitle },
+  ], { back: showTitle });
+}
+
+// ------------------------------------------------------------------ 일시정지
+function pauseGame() {
+  if (G.screen !== "play") return;
+  setScreen("pause");
+  showPauseMenu();
+}
+function resumeGame() {
+  if (G.screen !== "pause") return;
+  hideCard();
+  setScreen("play");
+  updateHud();
+}
+function showPauseMenu() {
+  const touch = document.body.classList.contains("touch");
+  const f = S.floors[G.floor];
+  const again = (fn) => () => { fn(); showPauseMenu(); };
+  showCard(
+    tx("stageBadge", { n: G.floor + 1, name: f.name }),
+    S.pauseTitle,
+    `${f.story}\n${touch ? S.touchHelp : S.keysHelp}`,
+    [
+      { label: S.resume, gold: true, wide: true, onClick: resumeGame },
+      { label: S.retryFloor, onClick: () => { setScreen("play"); resetStageOnly(); } },
+      { label: S.restart, onClick: () => startGame(0, curMode.id === "secret" ? MODES[modeIdx] : curMode) },
+      { label: sfx.muted ? S.soundOff : S.soundOn, onClick: again(toggleSound) },
+      { label: sfx.musicMuted ? S.musicOff : S.musicOn, onClick: again(toggleMusic) },
+      { label: S.langBtn, onClick: again(toggleLang) },
+      { label: touch ? S.ctrlTouch : S.ctrlKeys, onClick: again(() => setTouchMode(!touch, true)) },
+      { label: S.tutorialBtn, onClick: confirmTutorial },
+      { label: S.toTitle, onClick: showTitle },
+    ],
+    { grid: true, back: resumeGame }
+  );
+}
+function confirmTutorial() {
+  showCard("TUTORIAL", S.tutorialBtn, S.tutReplayBody, [
+    { label: S.tutReplayGo, gold: true, onClick: () => startGame(0, MODES[modeIdx], true) },
+    { label: S.back, onClick: showPauseMenu },
+  ], { back: showPauseMenu });
+}
+function toggleSound() {
+  sfx.setMuted(!sfx.muted);
+  store.set("sugarCastleMuted", sfx.muted ? "1" : "0");
+}
+function toggleMusic() {
+  sfx.setMusicMuted(!sfx.musicMuted);
+  store.set("sugarCastleMusic", sfx.musicMuted ? "0" : "1");
+}
+function setLang(next, persist = true) {
+  lang = next;
+  S = STRINGS[lang];
+  if (persist) store.set("sugarCastleLang", lang);
+  applyStaticText();
+  renderTitle();
+  updateHud();
+  renderTutorial();
+}
+function toggleLang() { setLang(lang === "ko" ? "en" : "ko"); }
+function applyStaticText() {
+  document.documentElement.lang = lang;
+  document.title = S.docTitle;
+  $("#dash-label").textContent = S.dashLabel;
+  $("#melt-label").textContent = S.meltLabel;
+  $("#btn-stairs").textContent = S.stairsBtn;
+  $("#btn-pause").setAttribute("aria-label", S.pauseAria);
+  $("#btn-jump-touch").setAttribute("aria-label", S.jumpAria);
+  $("#btn-dash-touch").setAttribute("aria-label", S.dashAria);
+}
+
+// ------------------------------------------------------------------ 튜토리얼 (1층 플레이 속 안내)
+function tutorialEvent(event, amount) {
+  if (!tutorial) return;
+  if (!feed(tutorial, event, amount)) return;
+  if (!currentStep(tutorial)) { endTutorial(); showToast(S.tutDone); return; }
+  sfx.gate();
+  renderTutorial();
+}
+function endTutorial() {
+  tutorial = null;
+  store.set("sugarCastleTutorial", "1");
+  renderTutorial();
+}
+function renderTutorial() {
+  const box = $("#tut");
+  const step = tutorial && currentStep(tutorial);
+  const touch = document.body.classList.contains("touch");
+  $("#btn-jump-touch").classList.toggle("pulse", touch && step === "jump");
+  $("#btn-dash-touch").classList.toggle("pulse", touch && step === "dash");
+  $("#stick").classList.toggle("pulse", touch && step === "walk");
+  box.classList.toggle("show", !!step);
+  if (!step) return;
+  $("#tut-step").textContent = tx("tutStep", { i: STEPS.indexOf(step) + 1, n: STEPS.length });
+  $("#tut-skip").textContent = S.skip;
+  $("#tut-text").textContent = S.tutorial[step][touch ? "touch" : "keys"];
+  $("#tut-safe").textContent = S.tutSafe;
+}
+
+// ------------------------------------------------------------------ 판 시작 · 층 초기화
+// 선택한 층 · 모드로 게임을 시작합니다. 첫 실행이면 1층에서 안내가 켜집니다.
+function startGame(floorIdx, modeDef, withTutorial = false) {
+  sfx.unlock();
   sfx.start();
+  clearTimeout(endTimer);
   curMode = modeDef || MODES[0];
   runMax = floorIdx;
-  resetRun(false);
+  hideCard();
+  resetWorld();
   if (floorIdx > 0) resetFloor(floorIdx);
   G.hearts = maxHearts();
-  G.carrots = 0;
-  for (const c of world.carrots) c.taken = false;
-  G.totalTime = 0;
-  G.playing = true;
+  tutorial = floorIdx === 0 && (withTutorial || store.get("sugarCastleTutorial") !== "1") ? createTutorial() : null;
+  setScreen("play");
   updateHud();
-  showToast(`🎯 ${curMode.label} 시작! ${curMode.tip}`);
+  renderTutorial();
+  if (!tutorial) showToast(tx("modeStart", { mode: modeText(curMode.id).label, tip: modeText(curMode.id).tip }));
 }
 
 function camConfigForFloor(i) {
@@ -837,6 +781,7 @@ function resetFloor(i) {
   const f = world.floors[i];
   for (const p of f.platforms) {
     p.melt = 0;
+    p.safe = p.baseSafe;
     p.frozenTimer = p.safe ? 999 : 0;
     if (p.isStair) p.visible = 0;
   }
@@ -849,6 +794,7 @@ function resetFloor(i) {
   G.waves = [];
   G.lastPlatformId = -1;
   G.dashCD = 0; G.dashT = 0; G.hurtInv = 0;
+  G.jumpBuf = 0; G.coyote = 0; G.grounded = false;
   G.enterT = 0;
   G.gateToast = false;
   G.gateCharge = false;
@@ -869,39 +815,21 @@ function resetFloor(i) {
   updateHud();
 }
 
-function resetStageOnly() {
-  resetFloor(G.floor);
-}
+function resetStageOnly() { resetFloor(G.floor); }
 
-function resetRun(showStory = true) {
-  for (const p of world.platforms) {
-    p.melt = 0;
-    p.frozenTimer = p.safe ? 999 : 0;
-    p.visible = p.isStair ? 0 : 1;
-  }
-  for (const s of world.seals) s.lit = false;
-  G.stairsOpen.fill(false);
-  G.stairAnim.fill(0);
-  G.stairRide = null;
+function resetWorld() {
+  for (let i = world.floors.length - 1; i >= 0; i--) resetFloor(i);
+  for (const p of world.platforms) p.visible = p.isStair ? 0 : 1;
   G.hearts = MAX_HEARTS;
   G.carrots = 0;
   for (const c of world.carrots) c.taken = false;
-  G.sealGrace = 0;
   G.totalTime = 0;
   G.wonAll = false;
   G.sunrise = 0;
   G.flash = 0;
-  G.gateToast = false;
-  resetFloor(0);
-
-  if (showStory) {
-    G.playing = false;
-    startMenu();
-  } else {
-    G.playing = true;
-  }
 }
 
+let endTimer = 0;
 function winGame() {
   if (G.wonAll) return;
   G.wonAll = true;
@@ -910,8 +838,6 @@ function winGame() {
   sfx.win();
   const hp = G.hearts / maxHearts();
   const rank = hp >= 0.8 && G.totalTime < 260 ? "S" : hp >= 0.4 ? "A" : "B";
-  const mm = String(Math.floor(G.totalTime / 60)).padStart(2, "0");
-  const ss = String(Math.floor(G.totalTime % 60)).padStart(2, "0");
   // 완주 기록 저장: 완주 횟수 · 최고 기록 · 순위표
   progress.clears += 1;
   if (progress.maxFloor < 9) progress.maxFloor = 9;
@@ -919,69 +845,52 @@ function winGame() {
   const isBest = !progress.bestTime || G.totalTime < progress.bestTime;
   if (isBest) { progress.bestTime = G.totalTime; progress.bestRank = rank; }
   saveProgress();
-  showToast("🏡 집으로 돌아왔습니다!");
-  setTimeout(() => {
+  showToast(S.homeAgain);
+  updateHud();
+  const info = { time: fmtTime(G.totalTime), hearts: "♥".repeat(G.hearts), rank };
+  endTimer = setTimeout(() => {
+    setScreen("end");
     showCard(
-      `ENDING · RANK ${rank}`,
-      "🐇 다시, 내 집 토끼굴!",
-      `설탕성에 놀러 갔다가 밤비에 갇힌 토끼.\n황금 당근 흔적을 따라 한 층씩 내려와\n마침내 내 집, 따뜻한 로코코 토끼굴로 돌아왔습니다!\n\n여정 시간 ${mm}:${ss} · 남은 하트 ${"♥".repeat(G.hearts)}\n모드 ${curMode.label}${isBest ? " · 🎉 최고 기록!" : ""}`,
+      tx("endKicker", info),
+      S.endTitle,
+      tx("endBody", { ...info, mode: modeText(curMode.id).label, best: isBest ? S.best : "" }),
       [
-        { label: "↻ 처음부터 다시 도전", gold: true, onClick: () => resetRun(true) },
-        { label: "🏆 순위표", onClick: () => showBoard() },
+        { label: S.again, gold: true, onClick: () => startGame(0, curMode.id === "secret" ? MODES[modeIdx] : curMode) },
+        { label: S.board, onClick: () => showBoard() },
+        { label: S.toTitle, onClick: showTitle },
       ]
     );
-  }, 1700);
-  updateHud();
+  }, 2600);
 }
 
 function updateHud() {
   const info = STAGE_INFO[G.floor];
-  $("#stage-badge").textContent = info.name;
+  $("#stage-badge").textContent = tx("stageBadge", { n: G.floor + 1, name: S.floors[G.floor].name });
   const wb = $("#weather-badge");
   const w = WEATHERS[G.weatherIdx];
-  if (G.wonAll) {
-    wb.textContent = "☀ 맑은 아침 햇살";
-    wb.className = "";
-  } else if (info.isBurrow) {
-    wb.textContent = "🌙 지상 정원 · 설탕 안전 지대";
-    wb.className = "snow";
-  } else {
-    wb.textContent = w.label;
-    wb.className = w.cls;
-  }
+  if (G.wonAll) { wb.textContent = S.weatherSun; wb.className = ""; }
+  else if (info.isBurrow) { wb.textContent = S.weatherHome; wb.className = "snow"; }
+  else { wb.textContent = S.weather[w.id].label; wb.className = w.cls; }
   const maxH = maxHearts();
   $("#hearts").textContent = "♥".repeat(G.hearts) + "♡".repeat(Math.max(0, maxH - G.hearts));
-  const ch = $("#carrot-hud");
-  if (ch) {
-    const next = G.carrots % 5;
-    if (!curMode.lifeUp) ch.textContent = `🥕 당근 ${next} / 5 (총 ${G.carrots}개 · 이 모드는 목숨 없음)`;
-    else ch.textContent = G.hearts >= maxH
-      ? `🥕 당근 ${next} / 5 (총 ${G.carrots}개)`
-      : `🥕 당근 ${next} / 5 · 목숨까지 ${5 - next}개`;
-  }
+  const next = G.carrots % 5;
+  const cv = { next, left: 5 - next, total: G.carrots };
+  $("#carrot-hud").textContent = !curMode.lifeUp ? tx("carrotNoLife", cv) : G.hearts >= maxH ? tx("carrotFull", cv) : tx("carrotHud", cv);
   const mh = $("#mode-hud");
-  if (mh) {
-    if (curMode.id === "normal") { mh.style.display = "none"; mh.textContent = ""; }
-    else { mh.style.display = "block"; mh.textContent = `🎯 ${curMode.label} 모드`; }
-  }
+  mh.style.display = curMode.id === "normal" ? "none" : "block";
+  mh.textContent = tx("modeHud", { mode: modeText(curMode.id).label });
 
   const sealEl = $("#seals-hud");
   const floorSeals = world.floors[G.floor].seals;
-  if (G.wonAll) sealEl.textContent = "🐇 토끼굴 탈출 성공!";
-  else if (G.stairsOpen[G.floor]) sealEl.textContent = "🪜 황금 계단이 열렸습니다! 계단 입구로 걸어가 직접 내려가세요";
-  else if (!floorSeals.length) sealEl.textContent = "🐇 빛나는 토끼굴 문으로 들어가세요!";
-  else {
-    const lit = floorSeals.filter((s) => s.lit).length;
-    sealEl.textContent = `☂ 우산 봉인 ${lit} / ${floorSeals.length}`;
-  }
+  if (G.wonAll) sealEl.textContent = S.wonHud;
+  else if (G.stairsOpen[G.floor]) sealEl.textContent = S.stairsHud;
+  else if (!floorSeals.length) sealEl.textContent = S.gateHud;
+  else sealEl.textContent = tx("sealsHud", { lit: floorSeals.filter((s) => s.lit).length, total: floorSeals.length });
 
-  const mm = String(Math.floor(G.totalTime / 60)).padStart(2, "0");
-  const ss = String(Math.floor(G.totalTime % 60)).padStart(2, "0");
-  $("#timer-txt").textContent = `${mm}:${ss}`;
-
+  $("#timer-txt").textContent = fmtTime(G.totalTime);
   const dashPct = Math.round(Math.max(0, 1 - G.dashCD / 0.85) * 100);
   $("#dash-fill").style.width = `${dashPct}%`;
-  $("#dash-txt").textContent = dashPct >= 100 ? "READY" : `${dashPct}%`;
+  $("#dash-txt").textContent = dashPct >= 100 ? S.ready : `${dashPct}%`;
 
   const nonSafe = world.floors[G.floor].platforms.filter((p) => !p.safe && !p.isStair);
   const avgMelt = nonSafe.reduce((a, p) => a + p.melt, 0) / Math.max(1, nonSafe.length);
@@ -989,81 +898,61 @@ function updateHud() {
   $("#melt-fill").style.width = `${mPct}%`;
   $("#melt-txt").textContent = `${mPct}%`;
 
-  // 계단이 열리면 큰 "계단 내려가기" 버튼을 보여 줍니다.
-  // 계단이 열리면 버튼은 항상 보이게 둡니다. (입구가 아니면 안내 문구가 나옵니다)
-  const stairsBtn = $("#btn-stairs");
-  if (stairsBtn) stairsBtn.style.display = G.stairsOpen[G.floor] && !G.stairRide && !G.wonAll ? "inline-block" : "none";
+  $("#btn-stairs").style.display = G.stairsOpen[G.floor] && !G.stairRide && !G.wonAll && nearStairTop() ? "block" : "none";
 }
 
 // ------------------------------------------------------------------ 입력
-// 모든 버튼은 눌릴 때 공통 "클릭" 소리를 냅니다. (터치 조작 버튼·음소거 버튼은 자체 소리 사용)
-document.addEventListener("click", (e) => {
-  const btn = e.target && e.target.closest ? e.target.closest("button") : null;
-  if (!btn || btn.classList.contains("tbtn") || btn.id === "btn-sound" || btn.dataset.noclick) return;
-  sfx.click();
-});
 const keys = new Set();
+// 한글 입력 상태에서도 WASD 가 먹도록 글자(e.key)가 아니라 자판 위치(e.code)를 봅니다.
+function keyName(e) {
+  const c = e.code || "";
+  if (c.startsWith("Key")) return c.slice(3).toLowerCase();
+  if (c === "Space") return " ";
+  if (c.startsWith("Shift")) return "shift";
+  if (c.startsWith("Arrow")) return c.toLowerCase();
+  return String(e.key).toLowerCase();
+}
 addEventListener("keydown", (e) => {
-  const k = e.key.toLowerCase();
-  if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) e.preventDefault();
+  const k = keyName(e);
+  if (k === "escape" || k === "p") {
+    if (e.repeat) return;
+    if (G.screen === "play") pauseGame();
+    else if (cardBack) { const back = cardBack; hideCard(); back(); }
+    return;
+  }
+  if (G.screen !== "play") return; // 메뉴에서는 브라우저 기본 키 동작(버튼 선택)을 그대로 둡니다.
+  if (k === " " || k.startsWith("arrow")) e.preventDefault();
   if (!keys.has(k)) {
     if (k === " " && G.playing) G.jumpBuf = 0.16;
     if ((k === "shift" || k === "j") && G.playing) tryDash();
   }
   keys.add(k);
 });
-addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
+addEventListener("keyup", (e) => keys.delete(keyName(e)));
 addEventListener("blur", () => keys.clear());
-$("#btn-retry").addEventListener("click", () => { sfx.ensure(); resetStageOnly(); G.playing = true; showToast("현재 층 재시작!"); });
-$("#btn-tutorial").addEventListener("click", () => {
-  if (G.stairRide) return;
-  const wasPlaying = G.playing;
-  G.playing = false;
-  sfx.ensure();
-  showTutorial(null, wasPlaying);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { pauseGame(); sfx.suspend(); }
+  else sfx.ensure();
 });
-$("#btn-reset").addEventListener("click", () => {
-  sfx.ensure();
-  resetRun(false);
-  showToast("🏠 처음부터 다시 시작!");
-});
-$("#btn-stairs").addEventListener("click", () => {
-  sfx.ensure();
-  startStairRide();
-});
-$("#btn-weather").addEventListener("click", () => {
-  sfx.ensure();
-  G.weatherIdx = (G.weatherIdx + 1) % WEATHERS.length;
-  const w = WEATHERS[G.weatherIdx];
-  G.weatherTimer = w.dur;
-  if (w.id === 2) G.flash = 0.85;
-  sfx.weather(w.id);
-  showToast(w.toast);
-  updateHud();
-});
-const soundBtn = $("#btn-sound");
-function updateSoundBtn() {
-  if (!soundBtn) return;
-  soundBtn.textContent = sfx.muted ? "🔇 음소거" : "🔊 사운드";
-  soundBtn.setAttribute("aria-pressed", sfx.muted ? "true" : "false");
-}
-updateSoundBtn();
-if (soundBtn) soundBtn.addEventListener("click", () => {
-  sfx.setMuted(!sfx.muted);
-  try { localStorage.setItem("sugarCastleMuted", sfx.muted ? "1" : "0"); } catch (e) {}
-  updateSoundBtn();
-  if (!sfx.muted) { sfx.ensure(); sfx.click(); }
-  showToast(sfx.muted ? "🔇 효과음을 껐습니다" : "🔊 효과음을 켰습니다");
-});
+
+$("#btn-pause").addEventListener("click", (e) => { e.currentTarget.blur(); sfx.click(); pauseGame(); });
+$("#btn-stairs").addEventListener("click", (e) => { e.currentTarget.blur(); startStairRide(); });
+$("#tut-skip").addEventListener("click", (e) => { e.currentTarget.blur(); sfx.click(); endTutorial(); });
+$("#t-start").addEventListener("click", (e) => { e.currentTarget.blur(); startGame(0, MODES[modeIdx]); });
+$("#t-continue").addEventListener("click", (e) => { e.currentTarget.blur(); startGame(Math.min(9, progress.maxFloor), MODES[modeIdx]); });
+$("#t-mode").addEventListener("click", (e) => { e.currentTarget.blur(); sfx.click(); showModes(); });
+$("#t-board").addEventListener("click", (e) => { e.currentTarget.blur(); sfx.click(); showBoard(); });
+$("#t-lang").addEventListener("click", (e) => { e.currentTarget.blur(); sfx.click(); toggleLang(); });
 
 let drag = null;
-canvas.addEventListener("pointerdown", (e) => { drag = [e.clientX, G.camYaw]; });
-canvas.addEventListener("pointermove", (e) => { if (drag) G.camYaw = drag[1] - (e.clientX - drag[0]) * 0.006; });
-canvas.addEventListener("pointerup", () => (drag = null));
-canvas.addEventListener("pointercancel", () => (drag = null));
+canvas.addEventListener("pointerdown", (e) => { if (G.screen === "play" && !drag) drag = { id: e.pointerId, x: e.clientX, yaw: G.camYaw }; });
+canvas.addEventListener("pointermove", (e) => { if (drag && drag.id === e.pointerId) G.camYaw = drag.yaw - (e.clientX - drag.x) * 0.006; });
+const dragEnd = (e) => { if (drag && drag.id === e.pointerId) drag = null; };
+canvas.addEventListener("pointerup", dragEnd);
+canvas.addEventListener("pointercancel", dragEnd);
+addEventListener("contextmenu", (e) => e.preventDefault());
 
 // ------------------------------------------------------------------ 터치 조작 (폰)
-// 조이스틱은 화면 기준 방향을 그대로 게임 입력(ix, iz)으로 넘깁니다.
 const touchInput = { x: 0, z: 0, active: false };
 const stickEl = $("#stick");
 const knobEl = $("#stick-knob");
@@ -1075,10 +964,9 @@ function resetStick() {
   touchInput.active = false;
   touchInput.x = 0;
   touchInput.z = 0;
-  if (knobEl) knobEl.style.transform = "translate(0px, 0px)";
+  knobEl.style.transform = "translate(0px, 0px)";
 }
 function stickUpdate(e) {
-  if (!stickEl || !knobEl) return;
   const r = stickEl.getBoundingClientRect();
   let dx = e.clientX - (r.left + r.width / 2);
   let dy = e.clientY - (r.top + r.height / 2);
@@ -1093,61 +981,42 @@ function stickUpdate(e) {
   touchInput.x = nx / mag;
   touchInput.z = ny / mag;
 }
-if (stickEl) {
-  stickEl.addEventListener("pointerdown", (e) => {
-    e.preventDefault(); e.stopPropagation();
-    sfx.ensure();
-    stickId = e.pointerId;
-    try { stickEl.setPointerCapture(e.pointerId); } catch (err) {}
-    stickUpdate(e);
-  });
-  stickEl.addEventListener("pointermove", (e) => {
-    if (stickId !== e.pointerId) return;
-    e.preventDefault();
-    stickUpdate(e);
-  });
-  const stickEnd = (e) => { if (stickId === e.pointerId) resetStick(); };
-  stickEl.addEventListener("pointerup", stickEnd);
-  stickEl.addEventListener("pointercancel", stickEnd);
-  stickEl.addEventListener("lostpointercapture", stickEnd);
-}
+stickEl.addEventListener("pointerdown", (e) => {
+  e.preventDefault(); e.stopPropagation();
+  stickId = e.pointerId;
+  try { stickEl.setPointerCapture(e.pointerId); } catch (err) {}
+  stickUpdate(e);
+});
+stickEl.addEventListener("pointermove", (e) => {
+  if (stickId !== e.pointerId) return;
+  e.preventDefault();
+  stickUpdate(e);
+});
+const stickEnd = (e) => { if (stickId === e.pointerId) resetStick(); };
+stickEl.addEventListener("pointerup", stickEnd);
+stickEl.addEventListener("pointercancel", stickEnd);
+stickEl.addEventListener("lostpointercapture", stickEnd);
 
-const jumpBtn = $("#btn-jump-touch");
-if (jumpBtn) {
-  jumpBtn.addEventListener("pointerdown", (e) => {
-    e.preventDefault(); e.stopPropagation();
-    sfx.ensure();
-    if (G.playing) G.jumpBuf = 0.16;
-  });
-}
-const dashBtn = $("#btn-dash-touch");
-if (dashBtn) {
-  dashBtn.addEventListener("pointerdown", (e) => {
-    e.preventDefault(); e.stopPropagation();
-    sfx.ensure();
-    if (G.playing) tryDash();
-  });
-}
+$("#btn-jump-touch").addEventListener("pointerdown", (e) => {
+  e.preventDefault(); e.stopPropagation();
+  if (G.playing) G.jumpBuf = 0.16;
+});
+$("#btn-dash-touch").addEventListener("pointerdown", (e) => {
+  e.preventDefault(); e.stopPropagation();
+  if (G.playing) tryDash();
+});
 
 function setTouchMode(on, persist = false) {
   document.body.classList.toggle("touch", !!on);
-  if (persist) {
-    try { localStorage.setItem("sugarCastleTouch", on ? "1" : "0"); } catch (e) {}
-  }
+  if (persist) store.set("sugarCastleTouch", on ? "1" : "0");
   if (!on) resetStick();
+  renderTutorial();
 }
-let touchPref = null;
-try { touchPref = localStorage.getItem("sugarCastleTouch"); } catch (e) {}
-setTouchMode(touchPref === null ? coarsePointer : touchPref === "1");
-
-$("#btn-touch").addEventListener("click", () => {
-  const on = !document.body.classList.contains("touch");
-  setTouchMode(on, true);
-  showToast(on ? "🎮 터치 조작 켜짐" : "⌨ 키보드 조작으로 전환");
-});
+const touchPref = store.get("sugarCastleTouch");
+document.body.classList.toggle("touch", touchPref === null ? coarsePointer : touchPref === "1");
 
 function freezeNearby(cx, cz, radius, bonus = 0.55) {
-  for (const p of world.platforms) {
+  for (const p of world.floors[G.floor].platforms) {
     if (p.safe || p.visible < 0.5) continue;
     const mx = (p.x0 + p.x1) * 0.5, mz = (p.z0 + p.z1) * 0.5;
     if (Math.hypot(mx - cx, mz - cz) < radius) {
@@ -1159,12 +1028,19 @@ function freezeNearby(cx, cz, radius, bonus = 0.55) {
 }
 
 function tryDash() {
+  if (G.stairRide) return;
   if (G.dashCD > 0) { sfx.dashDeny(); return; }
   G.dashCD = 0.85;
   G.dashT = 0.16;
   // 대시는 위로 튀지 않습니다. (예전에는 점프처럼 떠올라 발판 밖으로 떨어졌습니다)
   sfx.dash();
   freezeNearby(G.px, G.pz, 2.8, 0.45);
+  tutorialEvent("dash");
+}
+
+function returnToSafe() {
+  G.px = G.lastSafe[0]; G.py = G.lastSafe[1] + 0.6; G.pz = G.lastSafe[2];
+  G.vx = G.vy = G.vz = 0;
 }
 
 function damagePlayer(reason) {
@@ -1172,22 +1048,34 @@ function damagePlayer(reason) {
   G.hearts--;
   G.hurtInv = 1.4;
   // 치명타면 피격음 대신 게임오버 음악만 냅니다. (두 소리가 겹치지 않게)
-  if (G.hearts > 0) sfx.hurt();
-  showToast(reason);
-  if (G.hearts <= 0) {
-    G.hearts = 0;
-    G.playing = false;
-    sfx.gameOver();
-    const n = Math.min(9, Math.max(runMax, 0));
-    showCard("GAME OVER", `목숨 ${maxHearts()}개를 모두 잃었습니다…`, `당근 5개를 먹으면 목숨이 1개 늘어납니다.\n${curMode.lifeUp ? "" : "이 모드에서는 당근으로 목숨이 늘지 않습니다.\n"}도달한 ${n + 1}층부터 다시 도전할 수 있습니다.`, [
-      { label: `↩ ${n + 1}층부터 다시`, gold: true, onClick: () => startGame(n, curMode) },
-      { label: "🏠 1층부터", onClick: () => resetRun(true) },
-    ]);
+  if (G.hearts > 0) {
+    sfx.hurt();
+    showToast(reason);
+    returnToSafe();
   } else {
-    G.px = G.lastSafe[0]; G.py = G.lastSafe[1] + 0.6; G.pz = G.lastSafe[2];
-    G.vx = G.vy = G.vz = 0;
+    G.hearts = 0;
+    sfx.gameOver();
+    setScreen("over");
+    const n = Math.min(9, runMax);
+    const mode = curMode;
+    showCard(S.overKicker, S.overTitle, tx(mode.lifeUp ? "overBody" : "overBodyNoLife", { n: n + 1 }), [
+      { label: tx("retryFrom", { n: n + 1 }), gold: true, onClick: () => startGame(n, mode) },
+      { label: S.fromFirst, onClick: () => startGame(0, mode.id === "secret" ? MODES[modeIdx] : mode) },
+      { label: S.toTitle, onClick: showTitle },
+    ]);
   }
   updateHud();
+}
+
+// 낙사. 1층 안내 중에는 목숨 없이 안전한 자리로 돌아옵니다.
+function fallOff() {
+  if (tutorial && G.floor === 0) {
+    sfx.hurt();
+    showToast(S.safeFall);
+    returnToSafe();
+    return;
+  }
+  damagePlayer(S.fell);
 }
 
 // 계단 하강은 플레이어가 직접 합니다. "계단 내려가기" 버튼은
@@ -1205,15 +1093,16 @@ function startStairRide() {
   if (G.stairRide) return;
   const f = world.floors[G.floor];
   if (!f.stairPath || !G.stairsOpen[G.floor]) return;
-  if (!nearStairTop()) { showToast("🪜 계단 입구로 먼저 걸어가세요!"); return; }
+  if (!nearStairTop()) { showToast(S.stairsFar); return; }
   G.stairRide = { t: 0, dur: 3.0, path: f.stairPath, stepT: 0 };
+  $("#btn-stairs").style.display = "none";
   const p0 = f.stairPath.pts[0];
   G.px = p0[0]; G.py = p0[1]; G.pz = p0[2];
   G.camTarget = [p0[0], p0[1] + G.camLift, p0[2]];
   G.vx = G.vy = G.vz = 0;
   G.grounded = true;
   sfx.stairStart();
-  showToast("🪜 황금 계단을 타고 내려갑니다...");
+  showToast(S.stairsRide);
 }
 
 function updateStairRide(dt) {
@@ -1337,7 +1226,10 @@ function walkOnStairs(dt, wx, wz) {
   // 어느 지점에서든 길을 벗어나지 않으므로 떨어지지 않습니다.
   const backKey = keys.has("s") || keys.has("arrowdown") || (touchInput.active && touchInput.z > 0.45);
   const fwdKey = keys.has("w") || keys.has("a") || keys.has("d") || keys.has("arrowup") || keys.has("arrowleft") || keys.has("arrowright") || (touchInput.active && touchInput.z < -0.45);
-  const onlyBack = backKey && !fwdKey;
+  // 화면 방향으로 계단이 아래쪽에 보일 때는 S 도 "앞"입니다. 길을 거스르는 방향일 때만 되돌아갑니다.
+  const here = stairAt(sp, stairS);
+  const against = wx * here.tx + wz * here.tz < -0.3 * Math.hypot(here.tx, here.tz);
+  const onlyBack = backKey && !fwdKey && against;
   if (onlyBack) {
     stairS = Math.max(0, stairS - STAIR_WALK * dt);
     if (stairS <= 0.01) {
@@ -1404,7 +1296,8 @@ function descendFloor() {
   G.bossTimer = 2.4;
   G.enterT = 0;
   sfx.descend();
-  showToast(`🏡 ${HOME_LINES[G.floor]}`);
+  tutorialEvent("stairs");
+  if (G.floor > 1) showToast(`🏡 ${S.floors[G.floor].sub}`);
   updateHud();
 }
 
@@ -1417,6 +1310,7 @@ function updateGame(dt) {
   G.dashT = Math.max(0, G.dashT - dt);
   G.hurtInv = Math.max(0, G.hurtInv - dt);
   G.jumpBuf = Math.max(0, G.jumpBuf - dt);
+  const fromX = G.px, fromZ = G.pz;
   G.sealGrace = Math.max(0, G.sealGrace - dt);
   meltWarnCD = Math.max(0, meltWarnCD - dt);
 
@@ -1475,6 +1369,7 @@ function updateGame(dt) {
   if (G.jumpBuf > 0 && G.coyote > 0 && !stairOn) { // 계단 위에서는 점프하지 않습니다. (낙사 방지)
     G.vy = 5.0; G.grounded = false; G.coyote = 0; G.jumpBuf = 0;
     sfx.jump();
+    tutorialEvent("jump");
   }
 
   G.vy -= 19.5 * dt;
@@ -1522,7 +1417,10 @@ function updateGame(dt) {
 
   // 계단/발판에서 떨어져 바닥 아래로 내려가면 낙사! (다음 층 발판은 잡아주지 않음)
   const floorBase = -G.floor * FLOOR_H;
-  if (G.py < floorBase - 9.6) damagePlayer("떨어졌습니다! (-1 ♥)");
+  if (il > 0) tutorialEvent("walk", Math.min(0.5, Math.hypot(G.px - fromX, G.pz - fromZ)));
+  // 안내 중에는 오래 떨어지지 않고 바로 돌아옵니다. (계단은 아래층까지 이어지므로 제외)
+  if (!stairOn && G.py < floorBase - (tutorial ? 3.5 : 9.6)) fallOff();
+  if (G.screen !== "play") return;
 
   // 실시간 날씨 순환 (밤비 -> 함박눈 -> 폭풍우)
   G.weatherTimer -= dt;
@@ -1532,7 +1430,7 @@ function updateGame(dt) {
     G.weatherTimer = w.dur;
     if (w.id === 2) G.flash = 0.9;
     sfx.weather(w.id);
-    showToast(w.toast);
+    if (!tutorial && !STAGE_INFO[G.floor].isBurrow) showToast(S.weather[w.id].toast);
   }
 
   // 현재 층의 발판만 날씨(눈=0.25x, 비=1x, 폭풍=2.6x)에 따라 용해!
@@ -1570,6 +1468,7 @@ function updateGame(dt) {
 
       const seals = world.floors[G.floor].seals;
       const litCnt = seals.filter((x) => x.lit).length;
+      tutorialEvent("umbrella");
       if (litCnt === seals.length) {
         // 이 층의 봉인을 모두 켜면 황금 계단이 실제로 나타납니다!
         // (마지막 봉인에서는 점화음 대신 계단 등장음만 냅니다. 두 음이 겹치지 않게)
@@ -1581,10 +1480,10 @@ function updateGame(dt) {
           if (p.isStair) continue;
           p.safe = true; p.melt = 0; p.frozenTimer = 999;
         }
-        showToast("🪜 황금 계단이 열렸습니다! 계단을 직접 걸어 내려가세요!");
+        showToast(S.stairsOpened);
       } else {
         sfx.seal();
-        showToast(`☂ 우산 봉인 점화! (${litCnt}/${seals.length})`);
+        showToast(tx("sealLit", { lit: litCnt, total: seals.length }));
       }
     }
   }
@@ -1599,13 +1498,13 @@ function updateGame(dt) {
     sfx.carrot();
     if (G.carrots % 5 === 0) {
       if (!curMode.lifeUp) {
-        showToast("🥕 당근 5개! 이 모드에서는 목숨이 늘지 않습니다.");
+        showToast(S.carrotLifeless);
       } else if (G.hearts < maxHearts()) {
         G.hearts++;
         sfx.lifeUp();
-        showToast("🥕 당근 5개! 목숨 +1 ♥");
+        showToast(S.carrotLife);
       } else {
-        showToast("🥕 당근 5개! 목숨이 이미 가득 찼습니다 ♥");
+        showToast(S.carrotHearts);
       }
     }
     updateHud();
@@ -1616,7 +1515,7 @@ function updateGame(dt) {
     G.bossTimer -= dt;
     if (G.bossTimer <= 0) {
       G.bossTimer = 2.35;
-      G.lightnings.push({ x: G.px, y: Math.max(0.7, G.py), z: G.pz, rad: 1.35, timer: 0, dur: 1.25, struck: false });
+      G.lightnings.push({ x: G.px, y: Math.max(floorBase + 0.7, G.py), z: G.pz, rad: 1.35, timer: 0, dur: 1.25, struck: false });
       sfx.warn();
     }
     for (const l of G.lightnings) {
@@ -1624,7 +1523,7 @@ function updateGame(dt) {
       if (!l.struck && l.timer >= l.dur) {
         l.struck = true; G.flash = 1.0; sfx.thunder();
         // 계단 위에서는 피할 수 없으므로 번개 피해를 받지 않습니다.
-        if (Math.hypot(G.px - l.x, G.pz - l.z) < l.rad && G.dashT <= 0 && !stairOn) damagePlayer("⚡ 먹구름 번개에 맞았습니다! (-1 ♥)");
+        if (Math.hypot(G.px - l.x, G.pz - l.z) < l.rad && G.dashT <= 0 && !stairOn) damagePlayer(S.zapped);
         for (const p of world.floors[G.floor].platforms) {
           if (p.safe || p.isStair) continue;
           const mx = (p.x0 + p.x1) * 0.5, mz = (p.z0 + p.z1) * 0.5;
@@ -1633,6 +1532,7 @@ function updateGame(dt) {
       }
     }
     G.lightnings = G.lightnings.filter((l) => l.timer < l.dur + 0.35);
+    if (G.screen !== "play") return;
   }
 
   // 마지막 층: 지상 로코코 토끼굴 문으로 들어가면 대단원!
@@ -1641,7 +1541,7 @@ function updateGame(dt) {
     const d = Math.hypot(G.px - g.x, G.pz - g.z);
     if (d < 3.2 && !G.gateToast) {
       G.gateToast = true;
-      showToast("🐇 따뜻한 불빛이 새어 나오는 토끼굴입니다…!");
+      showToast(S.burrowNear);
     }
     if (d < 1.35) {
       if (!G.gateCharge) { G.gateCharge = true; sfx.gate(); }
@@ -1664,6 +1564,7 @@ function resize() {
   const aspect = innerWidth / Math.max(innerHeight, 1);
   const outH = 290, outW = Math.round(outH * aspect);
   if (outW === W && outH === H) return;
+  if (sceneFbo) { gl.deleteFramebuffer(sceneFbo); gl.deleteTexture(sceneTex); gl.deleteTexture(sceneDepth); }
   W = outW; H = outH;
   canvas.width = W; canvas.height = H;
   sw = W * 2; sh_ = H * 2;
@@ -1672,7 +1573,8 @@ function resize() {
   sceneFbo = fbo(sceneTex, sceneDepth);
 }
 
-resetRun(true);
+applyStaticText();
+showTitle();
 
 const meltArr = new Float32Array(512);
 const frozArr = new Float32Array(512);
@@ -1687,7 +1589,13 @@ function frame(now) {
   resize();
 
   updateGame(dt);
+  draw(dt, t);
+}
+
+function draw(dt, t) {
+  const onTitle = G.screen === "title";
   if (G.wonAll) G.sunrise = Math.min(1.0, G.sunrise + dt * 0.65);
+  sfx.setMood(G.floor, G.weatherIdx, G.screen === "play" ? 1 : 0.6);
 
   // 부드러운 카메라 추적 (계단을 타고 내려갈 때 자연스럽게 따라 내려감!)
   const lerpK = Math.min(1, dt * 5.0);
@@ -1698,6 +1606,13 @@ function frame(now) {
   G.camTarget[2] += (G.pz - G.camTarget[2]) * lerpK;
 
   const aspect = W / H;
+  // 제목 화면: 1·2층 성 전체를 천천히 둘러봅니다.
+  if (onTitle) {
+    G.camTarget = [0, -2.6, 0];
+    G.camYaw = 0.58 + Math.sin(t * 0.13) * 0.45;
+    G.camHalfH = Math.max(7.2, Math.min(12.5, 6.4 / aspect));
+    G.camDist = 24;
+  }
   const dist = G.camDist, pitch = 0.56;
   const eye = [
     G.camTarget[0] + Math.cos(pitch) * Math.sin(G.camYaw) * dist,
@@ -1706,7 +1621,7 @@ function frame(now) {
   ];
   const cam = M4.look(eye, G.camTarget, [0, 1, 0]);
   // 폰 세로 화면처럼 가로가 좁으면 시야를 조금 넓혀서 앞뒤 발판이 보이게 합니다.
-  const narrowZoom = Math.max(1, Math.min(1.45, 3.2 / Math.max(0.2, G.camHalfH * aspect)));
+  const narrowZoom = onTitle ? 1 : Math.max(1, Math.min(1.45, 3.2 / Math.max(0.2, G.camHalfH * aspect)));
   const halfH = G.camHalfH * narrowZoom;
   const proj = M4.ortho(-halfH * aspect, halfH * aspect, -halfH, halfH, 1.0, 46.0);
   const vp = M4.mul(proj, cam.m);
@@ -1813,10 +1728,12 @@ function frame(now) {
     drawRing(g.x, g.y, g.z, (near ? 1.3 : 1.0) + Math.sin(t * 4.5) * 0.12, [1.6, 1.2, 0.5, 0.85], 1);
   }
   for (const w of G.waves) drawRing(w.x, w.y, w.z, w.rad, [1.2, 0.95, 0.55, w.alpha], 1);
+  gl.disable(gl.DEPTH_TEST); // 번개 예고는 무엇에도 가려지면 안 됩니다.
   for (const l of G.lightnings) {
     const pr = Math.min(1, l.timer / l.dur);
-    drawRing(l.x, l.y, l.z, l.rad, l.struck ? [1.6, 1.8, 2.2, 0.95] : [0.85, 0.45, 1.4, 0.88], 2, pr);
+    drawRing(l.x, l.y, l.z, l.rad, l.struck ? [1.6, 1.8, 2.2, 0.95] : [0.22, 0.02, 0.42, 0.95], 2, pr);
   }
+  gl.enable(gl.DEPTH_TEST);
 
   gl.useProgram(pRain.p);
   gl.uniformMatrix4fv(pRain.u.uVP, false, vp);
@@ -1847,9 +1764,52 @@ function frame(now) {
   gl.uniform3fv(pFinal.u.uPalStorm, new Float32Array(PAL_STORM.flat()));
   gl.uniform3fv(pFinal.u.uPalSun, new Float32Array(PAL_SUN.flat()));
   gl.drawArrays(gl.TRIANGLES, 0, 3);
+  drawGuide(vp);
+}
+
+// ------------------------------------------------------------------ 다음 목표 방향 표시
+const markEl = $("#guide-mark");
+const arrowEl = $("#guide-arrow");
+function project(vp, x, y, z) {
+  return [
+    ((vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) * 0.5 + 0.5) * innerWidth,
+    (0.5 - (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) * 0.5) * innerHeight,
+  ];
+}
+function drawGuide(vp) {
+  const goal = G.screen === "play" && !G.stairRide && !G.wonAll && !stairOn
+    ? findGoal(world.floors[G.floor], { x: G.px, y: G.py, z: G.pz }, G.stairsOpen[G.floor])
+    : null;
+  if (!goal) { markEl.style.display = arrowEl.style.display = "none"; return; }
+  const [tx0, ty0] = project(vp, goal.x, goal.y + 1.5, goal.z);
+  const pad = 30, top = 150, bottom = document.body.classList.contains("touch") ? 170 : 40;
+  const inside = tx0 > pad && tx0 < innerWidth - pad && ty0 > pad && ty0 < innerHeight - pad;
+  const cx = innerWidth / 2, cy = innerHeight / 2;
+  const x = Math.max(pad, Math.min(innerWidth - pad, tx0));
+  const y = inside ? ty0 : Math.max(Math.min(top, cy - 40), Math.min(innerHeight - Math.min(bottom, cy - 40), ty0));
+  markEl.style.display = "block";
+  markEl.classList.toggle("on-target", inside);
+  markEl.style.transform = `translate(${x}px, ${y}px)`;
+  markEl.firstElementChild.style.rotate = inside ? "0deg" : `${Math.atan2(ty0 - cy, tx0 - cx)}rad`;
+  // 토끼 발밑 화살표: 걸어갈 다음 발판 쪽
+  const { x: wx, y: wy, z: wz } = waypoint(goal, { x: G.px, z: G.pz });
+  const far = Math.hypot(wx - G.px, wz - G.pz);
+  const [bx, by] = project(vp, G.px, G.py + 0.15, G.pz);
+  const [nx, ny] = project(vp, wx, wy + 0.15, wz);
+  const a = Math.atan2(ny - by, nx - bx), r = innerHeight * 0.085;
+  arrowEl.style.display = far > 0.7 ? "block" : "none";
+  arrowEl.style.transform = `translate(${bx + Math.cos(a) * r}px, ${by + Math.sin(a) * r}px) rotate(${a}rad)`;
+}
+
+// 자동 플레이·촬영용 (?debug=1 일 때만)
+if (query.get("debug") === "1") {
+  window.__sugar = {
+    G, world, keys, touchInput, startGame, resetFloor, showTitle, setLang, pauseGame, resumeGame, winGame, damagePlayer, sfx,
+    startStairRide, tryDash, findGoal, waypoint,
+    jump() { G.jumpBuf = 0.16; },
+    get tutorial() { return tutorial; },
+    step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) updateGame(dt); },
+    setWeather(i) { G.weatherIdx = i; G.weatherTimer = WEATHERS[i].dur; updateHud(); },
+  };
 }
 requestAnimationFrame(frame);
-
-
-
-

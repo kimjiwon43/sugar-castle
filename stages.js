@@ -215,19 +215,19 @@ export function buildCarrot() {
 }
 
 // =========================================================================
-// 10단계 메타데이터 (1층 설탕 정원 ~ 9층 천사의 첨탑 ~ 10층 지상 로코코 토끼굴!)
+// 10단계 수치 (층 이름·이야기는 strings.js)
 // =========================================================================
 export const STAGE_INFO = [
-  { id: 1,  name: "STAGE 1/10 · 설탕 정원",        subtitle: "집으로 돌아가는 첫 번째 계단",     story: "설탕성에 놀러 갔다가 밤비를 만난 토끼.\n집으로 돌아가는 길은 오직 아래층뿐입니다.\n우산 봉인을 모두 켜면 다음 층으로 가는 황금 계단이 열립니다.\n황금 계단은 직접 걸어서 내려가세요.\n황금 당근 흔적을 따라 10층 아래 내 집 토끼굴로 돌아가세요!", rainRate: 0.70, meltSpeed: 0.048, isBoss: false, isBurrow: false, startWeather: 1 },
-  { id: 2,  name: "STAGE 2/10 · 피아노 건반 다리",  subtitle: "소나기 속 핑크 피아노 다리",       story: "2단계는 거대한 피아노 건반 다리입니다!\n건반을 밟으면 음표가 울리며 주변 발판이 굳습니다.", rainRate: 0.85, meltSpeed: 0.055, isBoss: false, isBurrow: false, startWeather: 1 },
-  { id: 3,  name: "STAGE 3/10 · 파스텔 관 테라스",  subtitle: "함박눈이 흩날리는 고요한 층",       story: "함박눈이 내릴 때는 설탕이 천천히 녹습니다!\n길쭉한 파스텔 블루 케이크 다리를 건너 우산 봉인을 켜세요.", rainRate: 0.80, meltSpeed: 0.060, isBoss: false, isBurrow: false, startWeather: 0 },
-  { id: 4,  name: "STAGE 4/10 · 하트 레이스 정원",  subtitle: "대각선으로 이어진 달콤한 섬들",     story: "점프(Space)와 설탕 대시(Shift)를 조합해\n사방으로 흩어진 하트 케이크 섬의 우산 봉인을 점화하세요!", rainRate: 0.90, meltSpeed: 0.064, isBoss: false, isBurrow: false, startWeather: 1 },
-  { id: 5,  name: "STAGE 5/10 · 촛불 회랑 (중간 보스)", subtitle: "먹구름 유령이 처음 나타났습니다!", story: "벌써 절반을 내려왔습니다! 먹구름 유령의 보라색 번개 장판을 피하며\n우산 봉인 4개를 모두 켜고 6단계 계단을 여세요!", rainRate: 1.05, meltSpeed: 0.065, isBoss: true, isBurrow: false, startWeather: 2 },
-  { id: 6,  name: "STAGE 6/10 · 쇼팽의 악보 다리",  subtitle: "2중 피아노 건반 코스",             story: "높낮이가 다른 피아노 건반을 리드미컬하게 밟으며\n음파로 발판을 굳히고 아래층 계단을 여세요!", rainRate: 0.95, meltSpeed: 0.068, isBoss: false, isBurrow: false, startWeather: 1 },
-  { id: 7,  name: "STAGE 7/10 · 진주 아치 미로",    subtitle: "갈림길로 뻗은 파우더 블루 케이크",  story: "눈과 비가 번갈아 내리는 진주 아치층입니다.\n함박눈이 올 때 과감히 달려 우산 봉인을 켜세요!", rainRate: 1.00, meltSpeed: 0.072, isBoss: false, isBurrow: false, startWeather: 0 },
-  { id: 8,  name: "STAGE 8/10 · 폭풍의 쌍둥이 탑",  subtitle: "거센 폭풍우가 몰아칩니다!",         story: "폭풍우 속에서는 발판이 2.6배 빠르게 녹습니다!\n설탕 대시로 발판을 굳히며 쌍둥이 케이크 탑을 돌파하세요!", rainRate: 1.15, meltSpeed: 0.074, isBoss: true, isBurrow: false, startWeather: 2 },
-  { id: 9,  name: "STAGE 9/10 · 천사의 첨탑",       subtitle: "지상 토끼굴로 내려가는 마지막 관문!", story: "드디어 지상이 바로 아래 보입니다!\n먹구름 번개를 뚫고 마지막 우산 봉인 5개를 모두 켜면\n지상 토끼굴로 내려가는 최후의 황금 계단이 열립니다!", rainRate: 1.20, meltSpeed: 0.076, isBoss: true, isBurrow: false, startWeather: 2 },
-  { id: 10, name: "STAGE 10/10 · 지상 · 로코코 토끼굴", subtitle: "드디어, 내 집에 도착했습니다!",     story: "폭우를 뚫고 마침내 지상 정원에 도착했습니다!\n눈앞에 장미 덩굴과 황금 토끼 액자로 꾸며진\n따뜻한 내 집, 로코코 토끼굴이 기다리고 있어요.\n황금 당근 밭을 지나 돌계단을 올라 집 안으로 들어가세요!", rainRate: 0.55, meltSpeed: 0.0, isBoss: false, isBurrow: true, startWeather: 0 },
+  { id: 1,  rainRate: 0.70, meltSpeed: 0.048, isBoss: false, isBurrow: false, startWeather: 1 },
+  { id: 2,  rainRate: 0.85, meltSpeed: 0.055, isBoss: false, isBurrow: false, startWeather: 1 },
+  { id: 3,  rainRate: 0.80, meltSpeed: 0.060, isBoss: false, isBurrow: false, startWeather: 0 },
+  { id: 4,  rainRate: 0.90, meltSpeed: 0.064, isBoss: false, isBurrow: false, startWeather: 1 },
+  { id: 5,  rainRate: 1.05, meltSpeed: 0.065, isBoss: true, isBurrow: false, startWeather: 2 },
+  { id: 6,  rainRate: 0.95, meltSpeed: 0.068, isBoss: false, isBurrow: false, startWeather: 1 },
+  { id: 7,  rainRate: 1.00, meltSpeed: 0.072, isBoss: false, isBurrow: false, startWeather: 0 },
+  { id: 8,  rainRate: 1.15, meltSpeed: 0.074, isBoss: true, isBurrow: false, startWeather: 2 },
+  { id: 9,  rainRate: 1.20, meltSpeed: 0.076, isBoss: true, isBurrow: false, startWeather: 2 },
+  { id: 10, rainRate: 0.55, meltSpeed: 0.0, isBoss: false, isBurrow: true, startWeather: 0 },
 ];
 
 // =========================================================================

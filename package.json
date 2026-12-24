@@ -1,0 +1,1 @@
+{ "name": "sugar-castle", "private": true, "type": "module", "scripts": { "test": "node --test test/" } }

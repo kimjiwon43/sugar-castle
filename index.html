@@ -6,16 +6,17 @@
 <title>집으로 가는 설탕성 — 3D 픽셀 스플랫 탈출 액션</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23f2b4c6'/%3E%3C/svg%3E">
 <style>
+
   html, body {
     margin: 0; height: 100%; background: #0d0b16; overflow: hidden;
     font-family: system-ui, "Malgun Gothic", sans-serif; color: #f6edf2;
     user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
     overscroll-behavior: none;
   }
-  canvas { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; }
+  canvas { display: block; position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; image-rendering: pixelated; }
 
   #hud {
-    position: fixed; left: 18px; top: 46px; right: 18px;
+    position: fixed; left: 18px; top: calc(16px + env(safe-area-inset-top)); right: 18px;
     display: flex; justify-content: space-between; align-items: flex-start;
     pointer-events: none; gap: 12px; z-index: 5;
   }
@@ -34,46 +35,77 @@
   #carrot-hud { font-size: 12.5px; margin-top: 4px; color: #ffc98a; font-weight: 600; }
   #mode-hud { display: none; font-size: 12px; margin-top: 4px; color: #c9b6ff; font-weight: 700; }
 
-  #right-hud { text-align: right; min-width: 174px; }
+  #right-hud { text-align: right; min-width: 174px; margin-right: 56px; }
   #timer-txt { font-size: 14px; font-weight: 700; color: #f4d8e4; }
   .bar-lbl { font-size: 11px; opacity: .78; margin-top: 5px; display: flex; justify-content: space-between; gap: 8px; }
   .bar-wrap { width: 154px; height: 7px; background: rgba(255,255,255,.12); border-radius: 4px; overflow: hidden; margin-top: 3px; margin-left: auto; }
   #dash-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #f09bb4, #ffe194); transition: width .08s; }
   #melt-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #7aa8e8, #c874d6, #ff6b8b); transition: width .12s; }
 
-  #toast {
-    position: fixed; left: 50%; top: 148px; transform: translateX(-50%); width: max-content; max-width: 76vw;
-    font-size: 16px; font-weight: 700; color: #fff2c6; letter-spacing: .05em; text-align: center;
-    background: rgba(22, 14, 30, .84); border: 1px solid rgba(255, 218, 138, .55);
-    padding: 7px 16px; border-radius: 99px; pointer-events: none;
-    opacity: 0; transition: opacity .25s, transform .25s; z-index: 10;
-    text-shadow: 0 2px 8px rgba(0,0,0,.7);
-  }
-  #toast.show { opacity: 1; transform: translateX(-50%) translateY(4px); }
 
-  #controls-bar {
-    position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%);
-    display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: center;
-    background: rgba(16, 12, 26, .76); border: 1px solid rgba(242, 198, 212, .22);
-    border-radius: 12px; padding: 7px 14px; font-size: 12px; color: #ebd8e0;
-    backdrop-filter: blur(8px); z-index: 5; max-width: calc(100vw - 24px);
+  #center-top {
+    position: fixed; left: 50%; top: 16px; transform: translateX(-50%); z-index: 10;
+    display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
+    width: min(460px, calc(100vw - 560px));
   }
-  .kbd {
-    display: inline-block; padding: 1px 6px; border-radius: 5px;
-    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22);
-    font-size: 11px; font-weight: 700; color: #ffe6b2; margin-right: 3px;
+  #tut {
+    display: none; pointer-events: auto; width: 100%; box-sizing: border-box;
+    background: rgba(26, 17, 36, .93); border: 1.5px solid rgba(255, 224, 152, .85);
+    border-radius: 14px; padding: 9px 12px; text-align: center; box-shadow: 0 8px 26px rgba(0,0,0,.45);
   }
+  #tut.show { display: block; }
+  #tut-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; color: #f2b4c6; font-weight: 700; letter-spacing: .05em; }
+  #tut-skip { padding: 2px 10px; min-height: 30px; font-size: 11px; }
+  #tut-text { font-size: 15px; font-weight: 700; color: #fff2c6; line-height: 1.4; margin-top: 3px; text-wrap: balance; word-break: keep-all; }
+  #tut-safe { font-size: 11px; opacity: .72; margin-top: 3px; }
+  #toast {
+    width: max-content; max-width: 100%; box-sizing: border-box;
+    font-size: 15px; font-weight: 700; color: #fff2c6; text-align: center; white-space: pre-line;
+    background: rgba(22, 14, 30, .86); border: 1px solid rgba(255, 218, 138, .55);
+    padding: 7px 16px; border-radius: 20px; opacity: 0; transition: opacity .25s, transform .25s;
+    text-shadow: 0 2px 8px rgba(0,0,0,.7); word-break: keep-all;
+  }
+  #toast.show { opacity: 1; transform: translateY(4px); }
+
   button {
     font: inherit; color: #fff4f6; cursor: pointer;
     background: rgba(226, 146, 170, .28); border: 1px solid rgba(246, 190, 206, .58);
-    border-radius: 8px; padding: 5px 12px; transition: .15s;
+    border-radius: 10px; padding: 6px 12px; transition: background .15s, transform .08s;
   }
   button:hover { background: rgba(236, 158, 182, .45); }
+  button:active { transform: scale(.96); }
+  button:focus-visible { outline: 2px solid #ffe6ae; outline-offset: 2px; }
   button.gold {
-    background: linear-gradient(135deg, rgba(236, 186, 98, .48), rgba(226, 130, 156, .42));
-    border-color: rgba(255, 224, 152, .85); font-weight: 700; font-size: 14px; padding: 9px 22px;
+    background: linear-gradient(135deg, rgba(236, 186, 98, .62), rgba(226, 130, 156, .55));
+    border-color: rgba(255, 224, 152, .9); font-weight: 700; font-size: 14px;
   }
 
+  #btn-pause {
+    position: fixed; right: calc(16px + env(safe-area-inset-right)); top: calc(16px + env(safe-area-inset-top)); z-index: 8;
+    width: 46px; height: 46px; padding: 0; border-radius: 14px; background: rgba(16, 12, 26, .82);
+    display: grid; place-items: center;
+  }
+  #btn-pause::before { content: ""; width: 5px; height: 17px; background: #fff4f6; box-shadow: 10px 0 0 #fff4f6; margin-left: -10px; border-radius: 1px; }
+  #btn-stairs {
+    position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 7;
+    display: none; min-height: 46px; padding: 8px 20px; white-space: nowrap;
+  }
+  body.touch #btn-stairs { bottom: calc(168px + env(safe-area-inset-bottom)); }
+
+  #guide-mark, #guide-arrow { position: fixed; left: 0; top: 0; z-index: 4; pointer-events: none; display: none; }
+  #guide-mark { width: 0; height: 0; }
+  #guide-mark i, #guide-arrow i {
+    position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; display: block;
+    background: #ffe194; clip-path: polygon(100% 50%, 10% 0, 34% 50%, 10% 100%);
+    filter: drop-shadow(1.5px 0 0 #3a1030) drop-shadow(-1.5px 0 0 #3a1030) drop-shadow(0 1.5px 0 #3a1030) drop-shadow(0 -1.5px 0 #3a1030);
+  }
+  #guide-mark i { animation: bob .9s ease-in-out infinite; }
+  #guide-mark.on-target i { clip-path: polygon(50% 100%, 0 20%, 50% 40%, 100% 20%); }
+  @keyframes bob { 50% { translate: 0 -7px; } }
+  #guide-arrow i { width: 18px; height: 18px; left: -9px; top: -9px; opacity: .92; }
+
+  .pulse { animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 10px rgba(255, 224, 152, .45); } }
   /* ---------------- 터치 조작 (폰) ---------------- */
   #touch-ui { position: fixed; inset: 0; z-index: 6; pointer-events: none; display: none; }
   body.touch #touch-ui { display: block; }
@@ -108,149 +140,182 @@
   .tbtn:active { background: rgba(255, 196, 214, .6); }
   .tbtn.big { width: 84px; height: 84px; font-size: 26px; }
 
-  #overlay {
-    position: fixed; inset: 0; display: grid; place-items: center;
-    background: rgba(10, 8, 18, .72); backdrop-filter: blur(6px); z-index: 20;
+
+  /* ---------------- 제목 화면 ---------------- */
+  #title {
+    position: fixed; inset: 0; z-index: 12; display: none; flex-direction: column; justify-content: space-between; align-items: center;
+    padding: calc(5vh + env(safe-area-inset-top)) 16px calc(4vh + env(safe-area-inset-bottom)); box-sizing: border-box; pointer-events: none;
+    background: linear-gradient(180deg, rgba(13,11,22,.62) 0%, rgba(13,11,22,0) 34%, rgba(13,11,22,0) 66%, rgba(13,11,22,.72) 100%);
   }
+  body[data-screen="title"] #title { display: flex; }
+  .logo { text-align: center; padding: 0 40px 14px; background: radial-gradient(closest-side, rgba(13,11,22,.72), rgba(13,11,22,0)); }
+  #logo-top { font-size: clamp(15px, 3.4vmin, 26px); font-weight: 800; color: #ffd6e2; letter-spacing: .3em; margin-right: -.3em;
+    text-shadow: 0 2px 0 #3a1830, 0 0 14px rgba(0,0,0,.8); }
+  #logo-main {
+    margin: 2px 0 6px; font-size: clamp(46px, 12vmin, 112px); line-height: 1.05; font-weight: 900; letter-spacing: .02em; white-space: nowrap;
+    color: #ffe6ae;
+    text-shadow: 0 2px 0 #f2b4c6, 0 4px 0 #e29ab0, 0 6px 0 #b86683, 0 8px 0 #6e3452, 0 14px 26px rgba(0,0,0,.75);
+    animation: logo-float 4s ease-in-out infinite;
+  }
+  @keyframes logo-float { 50% { translate: 0 -6px; } }
+  #tagline { margin: 10px 0 0; font-size: clamp(13px, 2.6vmin, 18px); color: #f6edf2; text-shadow: 0 2px 8px #000, 0 0 4px #000; text-wrap: balance; }
+  .title-btns { display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: auto; width: min(560px, 100%); }
+  #t-start { font-size: 22px; min-width: 220px; min-height: 58px; border-radius: 99px; border-width: 2px;
+    background: linear-gradient(135deg, #c98a3c, #c4546f); box-shadow: 0 8px 26px rgba(0,0,0,.55); }
+  .title-sub { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .title-sub button { min-height: 44px; font-size: 13.5px; background: rgba(22, 15, 32, .84); }
+  #t-record { font-size: 12px; color: #ffd996; text-shadow: 0 1px 6px #000; min-height: 16px; text-align: center; }
+
+  /* ---------------- 카드(메뉴·결과) ---------------- */
+  #overlay { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(10, 8, 18, .62); z-index: 20; }
   #overlay.hidden { display: none; }
-  /* 카드가 떠 있을 때는 아래 조작 바가 카드와 겹치지 않게 숨깁니다. */
-  body:has(#overlay:not(.hidden)) #controls-bar { display: none; }
-  body:has(#overlay:not(.hidden)) #touch-ui { display: none; }
-  body:has(#overlay:not(.hidden)) #hud, body:has(#overlay:not(.hidden)) #toast { opacity: .35; }
   #card {
-    max-width: 460px; width: calc(100vw - 40px); max-height: calc(100vh - 32px); overflow-y: auto;
-    text-align: center;
-    background: rgba(22, 15, 32, .94); border: 1.5px solid rgba(246, 200, 146, .55);
-    border-radius: 18px; padding: 24px 26px;
-    box-shadow: 0 18px 60px rgba(0,0,0,.65);
+    max-width: 460px; width: calc(100vw - 28px); max-height: calc(100% - 20px); overflow-y: auto; box-sizing: border-box;
+    text-align: center; background: rgba(22, 15, 32, .95); border: 1.5px solid rgba(246, 200, 146, .55);
+    border-radius: 18px; padding: 20px 22px; box-shadow: 0 18px 60px rgba(0,0,0,.65);
   }
   #card .kicker { font-size: 12px; letter-spacing: .14em; color: #f2b4c6; font-weight: 700; }
-  #card h1 { margin: 6px 0 8px; font-size: 22px; color: #ffe6ae; }
-  #card p { margin: 0 0 18px; font-size: 13.5px; line-height: 1.65; color: #efe0e6; white-space: pre-line; }
+  #card h1 { margin: 6px 0 8px; font-size: 22px; color: #ffe6ae; word-break: keep-all; text-wrap: balance; }
+  #card p { margin: 0 0 14px; font-size: 13.5px; line-height: 1.6; color: #efe0e6; white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; }
+  #card p { text-wrap: pretty; }
+  #card p:empty { display: none; }
   #card .btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-  #card .btns button { min-height: 42px; }
+  #card .btns button { min-height: 44px; font-size: 13.5px; }
+  #card .btns.grid { display: grid; grid-template-columns: 1fr 1fr; }
+  #card .btns.grid button.wide { grid-column: 1 / -1; }
 
-  /* ---------------- 작은 화면 (폰 세로) ---------------- */
+  /* HUD 는 플레이 화면에서만 */
+  body:not([data-screen="play"]) :is(#hud, #center-top, #btn-pause, #btn-stairs, #touch-ui, #guide-mark, #guide-arrow) { display: none !important; }
+
+  /* ---------------- 좁은 화면 ---------------- */
+  @media (max-width: 900px) {
+    #center-top { width: min(420px, calc(100vw - 24px)); top: calc(146px + env(safe-area-inset-top)); }
+  }
   @media (max-width: 640px) {
-    #hud { left: 8px; right: 8px; top: 8px; gap: 6px; }
-    .panel { padding: 6px 9px; border-radius: 10px; max-width: 58vw; }
+    #hud { left: 8px; right: 8px; top: calc(8px + env(safe-area-inset-top)); gap: 6px; }
+    .panel { padding: 6px 9px; border-radius: 10px; max-width: 56vw; }
     #stage-badge { font-size: 11.5px; }
-    #weather-badge { font-size: 9.5px; padding: 1px 6px; margin-top: 3px; }
+    #weather-badge { font-size: 10px; padding: 1px 6px; margin-top: 3px; }
     #hearts { font-size: 13px; letter-spacing: 2px; margin-top: 3px; }
-    #seals-hud { font-size: 10.5px; margin-top: 3px; line-height: 1.35; }
+    #seals-hud { font-size: 11px; margin-top: 3px; line-height: 1.35; }
     #carrot-hud { font-size: 10px; margin-top: 3px; }
     #mode-hud { font-size: 10px; margin-top: 3px; }
-    #right-hud { min-width: 92px; padding: 6px 8px; }
+    #right-hud { min-width: 92px; padding: 6px 8px; margin-right: 0; margin-top: 52px; }
+    #btn-pause { right: 8px; top: calc(8px + env(safe-area-inset-top)); }
     #timer-txt { font-size: 12px; }
-    .bar-lbl { font-size: 9px; margin-top: 4px; gap: 4px; }
+    .bar-lbl { font-size: 9px; margin-top: 4px; gap: 4px; justify-content: flex-end; }
     .bar-lbl span:first-child { display: none; }
     .bar-wrap { width: 82px; height: 5px; }
-    #toast { top: 132px; font-size: 12px; max-width: 86vw; padding: 5px 11px; }
-    #controls-bar { font-size: 10px; padding: 5px 8px; gap: 6px 8px; bottom: 8px; }
-    #controls-bar button { padding: 4px 8px; }
-    #card { padding: 18px 16px; }
-    #card h1 { font-size: 19px; }
-    #card p { font-size: 12.5px; margin-bottom: 14px; }
-    #card .btns { gap: 6px; }
-    #card .btns button { padding: 8px 12px; font-size: 12.5px; min-height: 44px; }
+    #center-top { top: calc(152px + env(safe-area-inset-top)); }
+    #toast { font-size: 12.5px; padding: 5px 11px; }
+    #tut-text { font-size: 13.5px; }
   }
-  /* 터치 모드: 키보드 안내 숨기고, 유틸 버튼은 오른쪽 가장자리 세로줄로 */
-  body.touch .kbd-hint { display: none; }
-  /* 오른쪽 아래(점프·대시 버튼 위)에 고정해 가운데 시야를 가리지 않습니다.
-     자주 쓰는 버튼 6개는 항상 같은 자리에 있고, 계단 버튼은 맨 위에 붙습니다. */
-  body.touch #controls-bar {
-    left: auto; right: 8px; bottom: calc(122px + env(safe-area-inset-bottom)); top: auto; transform: none;
-    flex-direction: column; flex-wrap: nowrap; width: 102px; max-width: 44vw;
-    padding: 8px 6px; gap: 7px; font-size: 10.5px;
-  }
-  body.touch #controls-bar > span { display: none; }
-  body.touch #controls-bar button { width: 100%; min-height: 42px; padding: 6px 2px; font-size: 10.5px; line-height: 1.15; }
-  body.touch #controls-bar button:active { background: rgba(255, 196, 214, .55); }
-  body.touch #btn-stairs { order: -1; }
-  body.touch #hud { top: 8px; }
-  body.touch #toast { top: 146px; }
-  @media (max-width: 640px) { body.touch #toast { top: 134px; } }
-  /* 짧은 폰 화면: 버튼 줄을 조금 납작하게 해서 계단이 열렸을 때 안내 문구와 겹치지 않게 합니다. */
-  @media (max-width: 640px) and (max-height: 700px) {
-    body.touch #controls-bar { bottom: calc(110px + env(safe-area-inset-bottom)); gap: 5px; padding: 6px 5px; }
-  }
-
-  /* 가로가 짧은 화면(폰 가로) */
+  /* 낮은 화면(폰 가로) */
   @media (max-height: 460px) {
-    #hud { top: 6px; }
-    #toast { top: 118px; font-size: 11.5px; }
+    #hud { top: 6px; left: 10px; }
+    .panel { padding: 5px 9px; }
+    #stage-badge { font-size: 11.5px; }
+    #weather-badge { font-size: 9.5px; margin-top: 2px; }
+    #hearts { font-size: 12px; margin-top: 2px; }
+    #seals-hud, #carrot-hud, #mode-hud { font-size: 10.5px; margin-top: 2px; }
+    #btn-pause { top: 6px; right: 10px; }
+    #hud { right: 10px; }
+    #center-top { top: 6px; width: min(360px, calc(100vw - 544px)); min-width: 250px; gap: 5px; }
+    #tut { padding: 6px 9px; }
+    #tut-text { font-size: 12.5px; }
+    #tut-safe { font-size: 10px; margin-top: 1px; }
+    #toast { font-size: 11.5px; padding: 4px 10px; }
     #stick { width: 104px; height: 104px; }
     #stick-knob { width: 46px; height: 46px; margin: -23px 0 0 -23px; }
     .tbtn { width: 58px; height: 58px; font-size: 19px; }
     .tbtn.big { width: 68px; height: 68px; }
-    #controls-bar { font-size: 9.5px; }
     #act-btns { gap: 18px; }
-    /* 폰 가로: 유틸 버튼은 아래 가운데에 가로로 펼쳐 조이스틱과 점프·대시 사이에 둡니다. */
-    body.touch #controls-bar {
-      left: 126px; right: 170px; top: auto; bottom: 8px; transform: none; width: auto; max-width: none;
-      flex-direction: row; flex-wrap: wrap; padding: 5px 6px; gap: 5px 6px;
-    }
-    body.touch #controls-bar button { width: auto; min-height: 34px; padding: 3px 8px; font-size: 10.5px; }
-    /* 계단 버튼은 줄 밖(가운데 위)에 따로 띄워 다른 버튼이 움직이지 않게 합니다. */
-    body.touch #btn-stairs { order: 0; position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); width: auto; min-height: 38px; padding: 4px 14px; font-size: 11.5px; z-index: 7; }
+    body.touch #btn-stairs, #btn-stairs { bottom: 10px; }
+    #title { padding-top: 3vh; padding-bottom: 10px; }
+    #logo-main { font-size: clamp(36px, 15vh, 60px); margin: 0; }
+    #tagline { margin-top: 8px; }
+    .title-btns { gap: 6px; width: 100%; }
+    #t-start { min-height: 48px; font-size: 19px; }
+    #card { max-width: 620px; padding: 12px 18px; }
+    #card h1 { font-size: 18px; margin: 2px 0 6px; }
+    #card p { font-size: 12.5px; margin-bottom: 10px; line-height: 1.45; }
+    #card .kicker { font-size: 10.5px; }
+    #card .btns.grid { grid-template-columns: 1fr 1fr 1fr; }
+    #card .btns.grid button.wide { grid-column: auto; }
   }
 </style>
 </head>
-<body>
+<body data-screen="title">
 <canvas id="c"></canvas>
 
 <div id="hud">
   <div class="panel">
-    <div id="stage-badge">STAGE 1 · 설탕 정원 (상층)</div>
-    <div id="weather-badge">🌧 밤비 · 보통 용해</div>
-    <div id="hearts">♥♥♥♥♥</div>
-    <div id="seals-hud">☂ 우산 봉인 0 / 3</div>
-    <div id="carrot-hud">🥕 당근 0 / 5</div>
+    <div id="stage-badge"></div>
+    <div id="weather-badge"></div>
+    <div id="hearts"></div>
+    <div id="seals-hud"></div>
+    <div id="carrot-hud"></div>
     <div id="mode-hud"></div>
   </div>
   <div class="panel" id="right-hud">
     <div id="timer-txt">00:00</div>
-    <div class="bar-lbl"><span>설탕 대시 (Shift)</span><span id="dash-txt">READY</span></div>
+    <div class="bar-lbl"><span id="dash-label"></span><span id="dash-txt"></span></div>
     <div class="bar-wrap"><div id="dash-fill"></div></div>
-    <div class="bar-lbl"><span>성 붕괴도</span><span id="melt-txt">0%</span></div>
+    <div class="bar-lbl"><span id="melt-label"></span><span id="melt-txt">0%</span></div>
     <div class="bar-wrap"><div id="melt-fill"></div></div>
   </div>
 </div>
 
-<div id="toast"></div>
+<div id="guide-mark"><i></i></div>
+<div id="guide-arrow"><i></i></div>
+
+<div id="center-top">
+  <div id="tut">
+    <div id="tut-head"><span id="tut-step"></span><button id="tut-skip"></button></div>
+    <div id="tut-text" role="status"></div>
+    <div id="tut-safe"></div>
+  </div>
+  <div id="toast" role="status"></div>
+</div>
+
+<button id="btn-pause"></button>
+<button id="btn-stairs" class="gold"></button>
 
 <div id="touch-ui">
   <div id="stick"><div id="stick-knob"></div></div>
   <div id="act-btns">
-    <button id="btn-dash-touch" class="tbtn" aria-label="설탕 대시">⚡</button>
-    <button id="btn-jump-touch" class="tbtn big" aria-label="점프">⤒</button>
+    <button id="btn-dash-touch" class="tbtn">⚡</button>
+    <button id="btn-jump-touch" class="tbtn big">⤒</button>
   </div>
 </div>
 
-<div id="controls-bar">
-  <span class="kbd-hint"><span class="kbd">WASD</span>이동 (화면 기준)</span>
-  <span class="kbd-hint"><span class="kbd">Space</span>점프</span>
-  <span class="kbd-hint"><span class="kbd">Shift</span>설탕 대시</span>
-  <span class="kbd-hint"><span class="kbd">Q / E</span>또는 드래그로 카메라 회전</span>
-  <span class="kbd-hint">🥕 당근 5개 = 목숨 +1</span>
-  <button id="btn-stairs" class="gold" data-noclick="1" style="display:none">🪜 계단 내려가기</button>
-  <button id="btn-touch">🎮 터치 조작</button>
-  <button id="btn-tutorial">🎓 튜토리얼</button>
-  <button id="btn-weather" data-noclick="1">❄ 날씨 전환</button>
-  <button id="btn-sound">🔊 사운드</button>
-  <button id="btn-retry">↻ 현재 층 재시작</button>
-  <button id="btn-reset">🏠 처음부터</button>
+<div id="title">
+  <div class="logo">
+    <div id="logo-top"></div>
+    <h1 id="logo-main"></h1>
+    <p id="tagline"></p>
+  </div>
+  <div class="title-btns">
+    <button id="t-start" class="gold"></button>
+    <div class="title-sub">
+      <button id="t-continue"></button>
+      <button id="t-mode"></button>
+      <button id="t-board"></button>
+      <button id="t-lang"></button>
+    </div>
+    <div id="t-record"></div>
+  </div>
 </div>
 
-<div id="overlay">
+<div id="overlay" class="hidden">
   <div id="card">
-    <div class="kicker" id="card-kicker">A RABBIT'S JOURNEY HOME</div>
-    <h1 id="card-title">집으로 가는 설탕성</h1>
+    <div class="kicker" id="card-kicker"></div>
+    <h1 id="card-title"></h1>
     <p id="card-body"></p>
     <div class="btns" id="card-btns"></div>
   </div>
 </div>
 
-<script type="module" src="main.js?v=51"></script>
+<script type="module" src="main.js?v=52"></script>
 </body>
 </html>
