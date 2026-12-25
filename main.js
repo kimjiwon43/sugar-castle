@@ -6,7 +6,7 @@ import { GameAudio } from "./audio.js?v=54";
 import { STEPS, createTutorial, currentStep, feed } from "./tutorial.js?v=54";
 import { findGoal, waypoint } from "./nav.js?v=54";
 import { makeCpuRenderer } from "./cpu-renderer.js?v=56";
-import "./metrics.js?v=55";
+import "./metrics.js?v=58";
 
 const $ = (s) => document.querySelector(s);
 let canvas = $("#c");
@@ -442,7 +442,7 @@ const tx = (key, vars) => format(S[key], vars);
 
 // ------------------------------------------------------------------ 익명 플레이 지표 (key 가 비면 보내지 않음)
 // 층 하나가 한 판입니다. 내려가면 win, 목숨을 다 잃으면 lose, 그만두면 quit.
-const metrics = createMetrics({ game: "sugar-castle", key: "G-YJ2WB3Q6NX", version: "56", lang: () => lang, muted: () => query.get("debug") === "1" });
+const metrics = createMetrics({ game: "sugar-castle", key: "G-YJ2WB3Q6NX", version: "58", lang: () => lang, muted: () => query.get("debug") === "1" });
 const startFloorRun = () => metrics.start(G.floor + 1, { mode: curMode.id, guide: !!tutorial });
 
 // ------------------------------------------------------------------ 소리
