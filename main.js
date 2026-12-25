@@ -400,9 +400,25 @@ function initGPU() {
 const world = buildTower();
 for (const p of world.platforms) p.baseSafe = p.safe; // 봉인이 바꾼 값을 되돌릴 때 씁니다.
 const bunnyMesh = buildBunnyKnight(), carrotMesh = buildCarrot();
-if (!/[?&]cpu=1/.test(location.search)) {
+// 그래픽카드 없이 WebGL 을 흉내만 내는 기기는 CPU 로 그리는 편이 빠릅니다. 이 창에서 그래픽 장치가 멈춘 적이 있어도 같습니다. (?gl=1 로 끔)
+function preferCpu() {
+  if (/[?&]gl=1/.test(location.search)) return false;
+  if (/[?&]cpu=1/.test(location.search)) return true;
+  try { if (sessionStorage.getItem("sugarCastleGpuLost")) return true; } catch (e) {}
+  const probe = document.createElement("canvas").getContext("webgl2");
+  if (!probe) return true;
+  const ex = probe.getExtension("WEBGL_debug_renderer_info");
+  const name = String(probe.getParameter(ex ? ex.UNMASKED_RENDERER_WEBGL : probe.RENDERER));
+  probe.getExtension("WEBGL_lose_context")?.loseContext();
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+}
+if (!preferCpu()) {
   try {
     gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false });
+    if (gl) canvas.addEventListener("webglcontextlost", () => {
+      try { sessionStorage.setItem("sugarCastleGpuLost", "1"); } catch (e) { return; }
+      setTimeout(() => location.reload(), 300);
+    });
     if (gl) { HDR = !!gl.getExtension("EXT_color_buffer_float"); initGPU(); }
   } catch (e) {
     console.warn("WebGL2 준비 실패, CPU 로 그립니다.", e);
@@ -1596,6 +1612,17 @@ function updateGame(dt) {
 
 // ------------------------------------------------------------------ 렌더 루프
 let W = 0, H = 0, sw = 0, sh_ = 0, sceneTex, sceneDepth, sceneFbo;
+// 원본은 2배로 크게 그려 줄입니다(superSample 2). 느린 기기에서만 1.5배, 1배로 낮춥니다.
+let superSample = 2, slowSum = 0, slowN = 0, slowFrom = 0;
+function watchSpeed(gap, now) {
+  if (cpu || superSample <= 1) return;
+  if (document.hidden || gap > 1) { slowSum = slowN = 0; slowFrom = now; return; }
+  if (now - slowFrom < 3000 && !slowN) return; // 첫 3초는 준비 시간이라 재지 않습니다.
+  slowSum += gap; slowN++;
+  if (slowSum < 2) return;
+  if (slowN / slowSum < 27) { superSample -= 0.5; W = 0; resize(); }
+  slowSum = slowN = 0;
+}
 function resize() {
   const aspect = innerWidth / Math.max(innerHeight, 1);
   const outH = 290, outW = Math.round(outH * aspect);
@@ -1604,7 +1631,7 @@ function resize() {
   if (sceneFbo) { gl.deleteFramebuffer(sceneFbo); gl.deleteTexture(sceneTex); gl.deleteTexture(sceneDepth); }
   W = outW; H = outH;
   canvas.width = W; canvas.height = H;
-  sw = W * 2; sh_ = H * 2;
+  sw = Math.round(W * superSample); sh_ = Math.round(H * superSample);
   sceneTex = tex(sw, sh_, true, gl.LINEAR);
   sceneDepth = depthTex(sw, sh_);
   sceneFbo = fbo(sceneTex, sceneDepth);
@@ -1620,6 +1647,7 @@ let last = performance.now();
 
 function frame(now) {
   requestAnimationFrame(frame);
+  watchSpeed((now - last) / 1000, now);
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
   last = now;
   const t = now * 0.001;
@@ -1874,6 +1902,7 @@ if (query.get("debug") === "1") {
     jump() { G.jumpBuf = 0.16; },
     get tutorial() { return tutorial; },
     get renderer() { return cpu ? "cpu" : "webgl2"; },
+    get superSample() { return superSample; },
     bench(n = 30) { const s = performance.now(); for (let i = 0; i < n; i++) draw(1 / 60, last * 0.001 + i / 60); return (performance.now() - s) / n; },
     step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) updateGame(dt); },
     setWeather(i) { G.weatherIdx = i; G.weatherTimer = WEATHERS[i].dur; updateHud(); },
