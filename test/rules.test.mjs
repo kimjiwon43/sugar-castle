@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { STRINGS, pickLang } from "../strings.js";
 import { STEPS, createTutorial, currentStep, feed } from "../tutorial.js";
 import { findGoal, findPath, platformAt } from "../nav.js";
+import { FRAGILE, CRACK_HOLD, GONE_TIME, resetMelt, stepMelt, meltWaits } from "../melt.js";
+import { floorBits, floorRecord, mergeFloor, starText, totalStars } from "../stars.js";
 import { buildTower, STAGE_INFO } from "../stages.js";
 
 const shape = (o) => (o && typeof o === "object" ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, shape(v)])) : typeof o);
@@ -54,4 +56,41 @@ test("모든 층에서 시작점 → 모든 봉인 → 계단 입구로 가는 �
     }
     assert.equal(findGoal(f, { x: f.spawn[0], y: f.spawn[1], z: f.spawn[2] }, false).kind, "seal");
   }
+});
+
+test("발판은 비만 맞아서는 무너지지 않고, 서 있을 때만 금이 가며, 다시 굳는다", () => {
+  const p = { frozenTimer: 0 }; resetMelt(p);
+  for (let i = 0; i < 60 * 300; i++) assert.equal(stepMelt(p, 1 / 60, 0.4, false), null);
+  assert.equal(p.melt, FRAGILE);
+  let t = 0;
+  while (stepMelt(p, 1 / 60, 0.4, true) !== "fall") t += 1 / 60;
+  assert.ok(Math.abs(t - CRACK_HOLD) < 0.05);
+  let g = 0;
+  while (stepMelt(p, 1 / 60, 0.4, false) !== "back") g += 1 / 60;
+  assert.ok(Math.abs(g - GONE_TIME) < 0.05);
+  assert.ok(p.melt < FRAGILE);
+});
+
+test("금이 간 발판도 대시(얼림)로 살릴 수 있다", () => {
+  const p = { frozenTimer: 0 }; resetMelt(p);
+  p.melt = FRAGILE; stepMelt(p, 0.5, 0.4, true);
+  assert.ok(p.crack > 0);
+  p.frozenTimer = 4.5; stepMelt(p, 1 / 60, 0.4, true);
+  assert.equal(p.crack, 0);
+});
+
+test("안내에서 걷기·점프·우산을 읽는 동안에는 녹지 않는다", () => {
+  assert.deepEqual(STEPS.filter(meltWaits), ["walk", "jump", "umbrella"]);
+  assert.equal(meltWaits(null), false);
+});
+
+test("별은 나눠 모을 수 있고, 예전 저장과 깨진 저장도 읽는다", () => {
+  const old = { maxFloor: 4, clears: 1 };
+  assert.equal(totalStars(old), 0);
+  mergeFloor(old, 2, floorBits(true, 3), 40.04);
+  assert.equal(starText(floorRecord(old, 2).s), "★★☆");
+  assert.deepEqual(mergeFloor(old, 2, floorBits(false, 0), 35), { newStars: 1, best: true });
+  assert.equal(mergeFloor(old, 2, floorBits(false, 1), 50).best, false);
+  assert.deepEqual(floorRecord(old, 2), { s: 7, t: 35 });
+  assert.equal(totalStars({ floors: [null, { s: "x" }, 5] }), 0);
 });

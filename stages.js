@@ -217,16 +217,17 @@ export function buildCarrot() {
 // =========================================================================
 // 10단계 수치 (층 이름·이야기는 strings.js)
 // =========================================================================
+// meltSpeed: 처음 와 본 사람이 층 하나를 도는 20초 남짓 안에 발판이 물러지기 시작하는 빠르기.
 export const STAGE_INFO = [
-  { id: 1,  rainRate: 0.70, meltSpeed: 0.048, isBoss: false, isBurrow: false, startWeather: 1 },
-  { id: 2,  rainRate: 0.85, meltSpeed: 0.055, isBoss: false, isBurrow: false, startWeather: 1 },
-  { id: 3,  rainRate: 0.80, meltSpeed: 0.060, isBoss: false, isBurrow: false, startWeather: 0 },
-  { id: 4,  rainRate: 0.90, meltSpeed: 0.064, isBoss: false, isBurrow: false, startWeather: 1 },
-  { id: 5,  rainRate: 1.05, meltSpeed: 0.065, isBoss: true, isBurrow: false, startWeather: 2 },
-  { id: 6,  rainRate: 0.95, meltSpeed: 0.068, isBoss: false, isBurrow: false, startWeather: 1 },
-  { id: 7,  rainRate: 1.00, meltSpeed: 0.072, isBoss: false, isBurrow: false, startWeather: 0 },
-  { id: 8,  rainRate: 1.15, meltSpeed: 0.074, isBoss: true, isBurrow: false, startWeather: 2 },
-  { id: 9,  rainRate: 1.20, meltSpeed: 0.076, isBoss: true, isBurrow: false, startWeather: 2 },
+  { id: 1,  rainRate: 0.70, meltSpeed: 0.100, isBoss: false, isBurrow: false, startWeather: 1 },
+  { id: 2,  rainRate: 0.85, meltSpeed: 0.200, isBoss: false, isBurrow: false, startWeather: 1 },
+  { id: 3,  rainRate: 0.80, meltSpeed: 0.300, isBoss: false, isBurrow: false, startWeather: 0 },
+  { id: 4,  rainRate: 0.90, meltSpeed: 0.270, isBoss: false, isBurrow: false, startWeather: 1 },
+  { id: 5,  rainRate: 1.05, meltSpeed: 0.400, isBoss: true, isBurrow: false, startWeather: 2 },
+  { id: 6,  rainRate: 0.95, meltSpeed: 0.300, isBoss: false, isBurrow: false, startWeather: 1 },
+  { id: 7,  rainRate: 1.00, meltSpeed: 0.420, isBoss: false, isBurrow: false, startWeather: 0 },
+  { id: 8,  rainRate: 1.15, meltSpeed: 0.440, isBoss: true, isBurrow: false, startWeather: 2 },
+  { id: 9,  rainRate: 1.20, meltSpeed: 0.480, isBoss: true, isBurrow: false, startWeather: 2 },
   { id: 10, rainRate: 0.55, meltSpeed: 0.0, isBoss: false, isBurrow: true, startWeather: 0 },
 ];
 
