@@ -63,6 +63,8 @@ globalThis.createMetrics=config=>{
      if(!document.hidden){seen=Date.now();return}
      log('play_time',{secs:Math.round((Date.now()-seen)/1000)})
    });
+   // 창을 그냥 닫아도 하던 판의 끝을 남긴다. 되살아날 수 있는 화면(persisted)은 계속하는 것으로 본다.
+   addEventListener('pagehide',e=>{if(!e.persisted)end('quit',{why:'close'})});
    if(config.open!==false)log('app_open',{fresh})
  }
  return {log,start,end,choose,fresh,get ready(){return ready},get on(){return on()}};
