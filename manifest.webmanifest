@@ -1,0 +1,26 @@
+{
+  "id": "/sugar-castle/",
+  "name": "집으로 가는 설탕성",
+  "short_name": "설탕성",
+  "description": "비에 녹는 설탕성을 탈출하는 3D 픽셀 액션 게임",
+  "lang": "ko",
+  "start_url": "/sugar-castle/",
+  "scope": "/sugar-castle/",
+  "display": "standalone",
+  "background_color": "#0d0b16",
+  "theme_color": "#0d0b16",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "promo/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
