@@ -6,6 +6,8 @@
 <title>집으로 가는 설탕성 — 3D 픽셀 스플랫 탈출 액션</title>
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0d0b16">
 <meta name="description" content="비가 오면 성이 녹아요. 우산을 켜고 황금 계단을 열어 다 녹기 전에 집까지 내려가세요.">
 <meta property="og:title" content="집으로 가는 설탕성 · Sugar Castle">
 <meta property="og:description" content="비가 오면 녹는 설탕성 탈출 액션">
@@ -329,5 +331,6 @@
 </div>
 
 <script type="module" src="main.js?v=60"></script>
+<script>if ('serviceWorker' in navigator && window.top === window.self) navigator.serviceWorker.register('./sw.js').catch(console.warn);</script>
 </body>
 </html>
