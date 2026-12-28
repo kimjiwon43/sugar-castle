@@ -54,13 +54,13 @@
     width: min(460px, calc(100vw - 560px));
   }
   #tut {
-    display: none; pointer-events: auto; width: 100%; box-sizing: border-box;
+    display: none; pointer-events: none; width: 100%; box-sizing: border-box;
     background: rgba(26, 17, 36, .93); border: 1.5px solid rgba(255, 224, 152, .85);
     border-radius: 14px; padding: 9px 12px; text-align: center; box-shadow: 0 8px 26px rgba(0,0,0,.45);
   }
   #tut.show { display: block; }
   #tut-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; color: #f2b4c6; font-weight: 700; letter-spacing: .05em; }
-  #tut-skip { padding: 2px 10px; min-height: 30px; font-size: 11px; }
+  #tut-skip { pointer-events: auto; padding: 2px 10px; min-height: 30px; font-size: 11px; }
   #tut-text { font-size: 15px; font-weight: 700; color: #fff2c6; line-height: 1.4; margin-top: 3px; text-wrap: balance; word-break: keep-all; }
   #tut-safe { font-size: 11px; opacity: .72; margin-top: 3px; }
   #toast {
@@ -328,6 +328,6 @@
   </div>
 </div>
 
-<script type="module" src="main.js?v=60"></script>
+<script type="module" src="main.js?v=61"></script>
 </body>
 </html>
