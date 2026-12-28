@@ -1,0 +1,1 @@
+{"name":"sugar-castle-toss","version":"1.0.0","private":true,"scripts":{"prep":"node prep.mjs","build":"node prep.mjs && ait build"},"dependencies":{"@apps-in-toss/web-framework":"^3.12.2","esbuild":"^0.28.2"}}
