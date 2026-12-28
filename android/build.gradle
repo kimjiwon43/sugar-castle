@@ -8,6 +8,8 @@ apply plugin: 'com.android.application'
 def stage = tasks.register('stageGame', Sync) {
     from '..'
     include 'index.html', '*.js', 'icon-192.png', 'privacy.html'
+    exclude 'sw.js' // 앱에서는 서비스 워커와 설치 정보를 쓰지 않는다
+    filesMatching('index.html') { filter { l -> l.contains('serviceWorker') || l.contains('rel="manifest"') ? null : l } }
     into layout.buildDirectory.dir('gameAssets')
 }
 android {
@@ -17,8 +19,8 @@ android {
         applicationId = 'com.kimjiwon43.sugarcastle'
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = '1.1.0'
+        versionCode = 3
+        versionName = '1.2.0'
     }
     androidResources { noCompress += ['mp3', 'glb'] }
     // 서명 정보는 저장소에 두지 않고 환경 변수로만 받는다
