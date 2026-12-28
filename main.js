@@ -1,14 +1,14 @@
 // sugar-castle/main.js
 // 《녹아내리는 설탕성》 — 이전 버전의 케이크 발판·우산 봉인 UI/액션 + 점성 설탕 녹아내림 + 1→2→3단계 하강 설탕 계단!
-import { buildTower, buildBunnyKnight, buildCarrot, STAGE_INFO, mulberry32, FLOOR_H } from "./stages.js?v=60";
-import { STRINGS, pickLang, format } from "./strings.js?v=60";
-import { GameAudio } from "./audio.js?v=60";
-import { STEPS, createTutorial, currentStep, feed } from "./tutorial.js?v=60";
-import { findGoal, waypoint } from "./nav.js?v=60";
-import { FRAGILE, resetMelt, stepMelt, meltWaits } from "./melt.js?v=60";
-import { starCount, starText, floorBits, floorRecord, mergeFloor, totalStars } from "./stars.js?v=60";
-import { makeCpuRenderer } from "./cpu-renderer.js?v=60";
-import "./metrics.js?v=60";
+import { buildTower, buildBunnyKnight, buildCarrot, STAGE_INFO, mulberry32, FLOOR_H } from "./stages.js?v=61";
+import { STRINGS, pickLang, format } from "./strings.js?v=61";
+import { GameAudio } from "./audio.js?v=61";
+import { STEPS, createTutorial, currentStep, feed } from "./tutorial.js?v=61";
+import { findGoal, waypoint } from "./nav.js?v=61";
+import { FRAGILE, resetMelt, stepMelt, meltWaits } from "./melt.js?v=61";
+import { starCount, starText, floorBits, floorRecord, mergeFloor, totalStars } from "./stars.js?v=61";
+import { makeCpuRenderer } from "./cpu-renderer.js?v=61";
+import "./metrics.js?v=61";
 
 const $ = (s) => document.querySelector(s);
 let canvas = $("#c");
@@ -444,7 +444,7 @@ const tx = (key, vars) => format(S[key], vars);
 
 // ------------------------------------------------------------------ 익명 플레이 지표 (key 가 비면 보내지 않음)
 // 층 하나가 한 판입니다. 내려가면 win, 목숨을 다 잃으면 lose, 그만두면 quit.
-const metrics = createMetrics({ game: "sugar-castle", key: "G-YJ2WB3Q6NX", version: "60", lang: () => lang, muted: () => query.get("debug") === "1" });
+const metrics = createMetrics({ game: "sugar-castle", key: "G-YJ2WB3Q6NX", version: "61", lang: () => lang, muted: () => query.get("debug") === "1" });
 const startFloorRun = () => {
   G.floorTime = 0;
   G.floorClean = true;
@@ -586,7 +586,7 @@ function setScreen(name) {
   G.screen = name;
   G.playing = name === "play";
   document.body.dataset.screen = name;
-  if (name !== "play") { keys.clear(); resetStick(); $("#toast").classList.remove("show"); }
+  if (name !== "play") { keys.clear(); resetStick(); resetWalk(); $("#toast").classList.remove("show"); }
 }
 
 function showToast(msg, stars = "") {
@@ -1053,9 +1053,32 @@ $("#t-board").addEventListener("click", (e) => { e.currentTarget.blur(); sfx.cli
 $("#t-lang").addEventListener("click", (e) => { e.currentTarget.blur(); sfx.click(); toggleLang(); });
 
 let drag = null;
-canvas.addEventListener("pointerdown", (e) => { if (G.screen === "play" && !drag) drag = { id: e.pointerId, x: e.clientX, yaw: G.camYaw }; });
-canvas.addEventListener("pointermove", (e) => { if (drag && drag.id === e.pointerId) G.camYaw = drag.yaw - (e.clientX - drag.x) * 0.006; });
-const dragEnd = (e) => { if (drag && drag.id === e.pointerId) drag = null; };
+canvas.addEventListener("pointerdown", (e) => {
+  if (G.screen !== "play") return;
+  if (e.pointerType !== "mouse" && !walk && stickId === null) {
+    walk = { id: e.pointerId, x0: e.clientX, x: e.clientX, y0: e.clientY, y: e.clientY, at: performance.now() };
+    walkTail = null;
+  } else if (!drag) drag = { id: e.pointerId, x: e.clientX, yaw: G.camYaw };
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (walk && walk.id === e.pointerId) {
+    walk.x = e.clientX; walk.y = e.clientY;
+    // 누르자마자 빠르게 밀면 걷기가 아니라 시점 회전입니다.
+    if (performance.now() - walk.at < WALK_HOLD && Math.hypot(walk.x - walk.x0, walk.y - walk.y0) > WALK_SLOP) {
+      if (!drag) drag = { id: walk.id, x: walk.x0, yaw: G.camYaw };
+      walk = null;
+    }
+  }
+  if (drag && drag.id === e.pointerId) G.camYaw = drag.yaw - (e.clientX - drag.x) * 0.006;
+});
+const dragEnd = (e) => {
+  if (drag && drag.id === e.pointerId) drag = null;
+  if (walk && walk.id === e.pointerId) {
+    // 톡 눌렀다 떼도 그쪽으로 한 걸음은 갑니다.
+    if (e.type === "pointerup" && performance.now() - walk.at < WALK_TAP) walkTail = { x: walk.x, y: walk.y, until: performance.now() + WALK_TAP };
+    walk = null;
+  }
+};
 canvas.addEventListener("pointerup", dragEnd);
 canvas.addEventListener("pointercancel", dragEnd);
 addEventListener("contextmenu", (e) => e.preventDefault());
@@ -1066,6 +1089,35 @@ const stickEl = $("#stick");
 const knobEl = $("#stick-knob");
 const coarsePointer = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
 let stickId = null;
+
+// 화면을 누르고 있으면 캐릭터에서 손가락 쪽으로 걷습니다. (조이스틱을 쓰는 동안은 조이스틱이 우선)
+const WALK_HOLD = 110, WALK_TAP = 220, WALK_SLOP = 14, WALK_DEAD = 22; // ms, ms, px, px
+const CAM_PITCH = 0.56;
+let walk = null, walkTail = null, walking = false;
+let playerScreen = null; // 캐릭터의 화면 위치. 그릴 때마다 갱신합니다.
+function resetWalk() {
+  walk = null; walkTail = null;
+  if (walking) { walking = false; touchInput.active = false; touchInput.x = 0; touchInput.z = 0; }
+}
+function updateWalk() {
+  const now = performance.now();
+  if (walkTail && now > walkTail.until) walkTail = null;
+  const p = walk ? (now - walk.at >= WALK_HOLD ? walk : null) : walkTail;
+  if (stickId !== null) { walking = false; return; }
+  let x = 0, z = 0;
+  if (p && playerScreen) {
+    x = p.x - playerScreen[0];
+    z = p.y - playerScreen[1];
+    if (Math.hypot(x, z) < WALK_DEAD) x = z = 0;
+    z /= Math.sin(CAM_PITCH); // 비스듬히 내려다보는 만큼 세로가 눌려 보입니다.
+  }
+  const len = Math.hypot(x, z);
+  if (!len && !walking) return;
+  walking = len > 0;
+  touchInput.active = walking;
+  touchInput.x = walking ? x / len : 0;
+  touchInput.z = walking ? z / len : 0;
+}
 
 function resetStick() {
   stickId = null;
@@ -1441,6 +1493,7 @@ function updateGame(dt) {
   G.sealGrace = Math.max(0, G.sealGrace - dt);
   meltWarnCD = Math.max(0, meltWarnCD - dt);
 
+  updateWalk();
   if (keys.has("q")) G.camYaw -= dt * 1.6;
   if (keys.has("e")) G.camYaw += dt * 1.6;
 
@@ -1822,7 +1875,7 @@ function draw(dt, t) {
     G.camHalfH = Math.max(7.2, Math.min(12.5, 6.4 / aspect));
     G.camDist = 24;
   }
-  const dist = G.camDist, pitch = 0.56;
+  const dist = G.camDist, pitch = CAM_PITCH;
   const eye = [
     G.camTarget[0] + Math.cos(pitch) * Math.sin(G.camYaw) * dist,
     G.camTarget[1] + Math.sin(pitch) * dist,
@@ -1833,6 +1886,7 @@ function draw(dt, t) {
   const halfH = onTitle ? G.camHalfH : Math.max(G.camHalfH, Math.min(9.6, NARROW_HALF_W / aspect));
   const proj = M4.ortho(-halfH * aspect, halfH * aspect, -halfH, halfH, 1.0, 46.0);
   const vp = M4.mul(proj, cam.m);
+  playerScreen = project(vp, G.px, G.py, G.pz);
 
   // 지나온 위층은 사라지게 해서, 켜 둔 우산과 지금 층이 섞여 보이지 않게 합니다.
   for (let i = 0; i < upper.length; i++) {
