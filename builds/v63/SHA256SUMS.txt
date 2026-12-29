@@ -1,0 +1,9 @@
+6f7c312ebb84ccc8e5c36086b5f000459de9f5332cfffbabd4bedc5a46395c0a  Sugar-Castle-Play.html
+055f0d001e8e27bc2c53cb75c1a1454bfac3872f198bc4ddf134016e900824ee  screenshots.zip
+6bb60f116a669a84f8f6d589bb5fa6a6f8d9b5716581dbddcaa813f4da79e6ae  sugar-castle-1.3.0-4-unsigned.aab
+d20d54df6d14f43ba48e9ac50c497d98c6e64b3299e92b9e482dae88e95ac4c1  sugar-castle-1.3.0-4-unsigned.apk
+5acc104341c39ddf7cbb1f977d42a6e2e184c6ff57ddcfbb1dff0b09d387fe9e  sugar-castle-v63-itch.zip
+b52678602395b015d241163ab2fc7848c3eaad4559e89f0728ef8b97c5cfbc00  sugar-castle-v63-no-ads.ait
+7ec178ba7d143e948141c22ac0b6f912ffaa47d9fe113e36ad7cba8b3d9efcb2  sugar-castle-v63-onestore.zip
+1408728583e920d846efa45fd3cc90bf5185a465f613db98b3b93fa591a231cb  sugar-castle-v63-test-ads.ait
+5f98d1b76794f1284ea3550296bbb9a66f8a646fbd03d02923ca9a0a292a10b6  sugar-castle-v63-web.zip
