@@ -1,8 +1,8 @@
-const CACHE = 'sugar-castle-pwa-v64-1';
+const CACHE = 'sugar-castle-pwa-v65-1';
 const ROOT = new URL(self.registration.scope);
-const VERSIONED = ['main.js','stages.js','strings.js','audio.js','tutorial.js','nav.js','melt.js','stars.js','cpu-renderer.js','metrics.js','story.css','story.js','cinema.js','journey.js','reward.js'];
-const STATIC = ['dream.jpg','dream.mp3','bunny.png','manifest.webmanifest','icon-192.png','promo/icon-512x512.png','privacy.html'];
-const APP = ['', 'index.html', ...VERSIONED.map(name => name + '?v=64'), ...STATIC];
+const VERSIONED = ['main.js','stages.js','strings.js','audio.js','tutorial.js','nav.js','melt.js','stars.js','cpu-renderer.js','metrics.js','story.css','story.js','cinema.js','homecoming.js','journey.js','reward.js'];
+const STATIC = ['cottage.jpg','reunion.png','embrace.jpg','homecoming.mp3','dream.jpg','dream.mp3','bunny.png','manifest.webmanifest','icon-192.png','promo/icon-512x512.png','privacy.html'];
+const APP = ['', 'index.html', ...VERSIONED.map(name => name + '?v=65'), ...STATIC];
 const absolute = value => new URL(value, ROOT).href;
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(APP.map(absolute))));
