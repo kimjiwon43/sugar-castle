@@ -1,6 +1,6 @@
 // 층마다 별 3개: 통과 · 한 번도 떨어지거나 맞지 않기 · 당근 모두 먹기. 순수 로직 (저장은 main.js).
 export const CLEAR = 1, CLEAN = 2, CARROTS = 4;
-export const FLOORS = 10;
+export const FLOORS = 30;
 
 export const starCount = (bits) => (bits & 1) + ((bits >> 1) & 1) + ((bits >> 2) & 1);
 export const starText = (bits) => "★".repeat(starCount(bits)) + "☆".repeat(3 - starCount(bits));

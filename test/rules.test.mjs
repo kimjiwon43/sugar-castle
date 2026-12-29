@@ -35,6 +35,8 @@ test("튜토리얼은 해 보면 넘어가고, 앞질러 한 것도 인정한다
   assert.equal(feed(t, "walk", 1.0), true);
   assert.equal(currentStep(t), "jump");
   feed(t, "jump");
+  assert.equal(currentStep(t), "carrot");
+  feed(t, "carrot");
   feed(t, "umbrella");
   assert.equal(currentStep(t), "stairs");
   feed(t, "stairs");

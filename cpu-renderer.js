@@ -164,7 +164,7 @@ export function makeCpuRenderer(canvas, meshes, rainSeeds, palStorm, palSun) {
         const sx = ax * mx + bx * my + cx * mz + dx, wx = Math.abs(ax) * ex + Math.abs(bx) * ey + Math.abs(cx) * ez;
         const sy = ay * mx + by * my + cy * mz + dy, wy = Math.abs(ay) * ex + Math.abs(by) * ey + Math.abs(cy) * ez;
         if (sx + wx < 0 || sx - wx > W || sy + wy < 0 || sy - wy > H) continue;
-        const lift = vis < 0.99 ? (1 - vis) * 0.95 : 0;
+        const lift = (tracked ? s.lifts[g.id] : 0) + (vis < 0.99 ? (1 - vis) * 0.95 : 0);
         const fm = frozen > 0.1 ? Math.min(frozen, 1) * 0.22 : 0;
         for (let i = g.start; i < g.end; i++) {
           const j = i * 3;
@@ -202,8 +202,9 @@ export function makeCpuRenderer(canvas, meshes, rainSeeds, palStorm, palSun) {
         const j = i * 3, x0 = pos[j] * xz, z0 = pos[j + 2] * xz;
         const x = x0 * cs + z0 * sn + a.x, y = pos[j + 1] * a.squash + a.y, z = -x0 * sn + z0 * cs + a.z;
         const nx = nor[j] * cs + nor[j + 2] * sn, nz = -nor[j] * sn + nor[j + 2] * cs, r = rad[i] * size;
+        const mint = a.mint && pos[j+1]<.43 && emi[i]<.1;
         disc(ax * x + bx * y + cx * z + dx, ay * x + by * y + cy * z + dy, r, r, az * x + bz * y + cz * z + dz,
-          shade(alb[j], alb[j + 1], alb[j + 2], nx, nor[j + 1], nz, x, y, z, emi[i] + e, 0));
+          shade(mint ? .052 : alb[j], mint ? .664 : alb[j + 1], mint ? .547 : alb[j + 2], nx, nor[j + 1], nz, x, y, z, emi[i] + e, 0));
       }
     }
 

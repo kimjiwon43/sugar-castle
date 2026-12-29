@@ -1,7 +1,4 @@
-// sugar-castle/stages.js
-// 《녹아내리는 설탕성》 — 10단계 하강 어드벤처 + 10단계 최종 지상 '로코코 토끼굴' 성소!
-// 1~9단계: 우산 봉인 3개 점화 -> 5단 황금 설탕 계단 생성 -> 계단을 타고 아래층으로 하강!
-// 10단계: 지상에 도착해 폭풍 번개를 뚫고 화려한 로코코 토끼굴 아치 문으로 들어가면 대단원 엔딩!
+// 집으로 가는 설탕성 · 6개 테마, 30층의 설탕 탑
 
 export function mulberry32(a) {
   return () => {
@@ -44,16 +41,43 @@ const STONE   = [0.76, 0.72, 0.68];
 
 export const FLOOR_H = 9.0; // 층과 층 사이의 실제 높이 차이
 
-function createBuilder(seed = 2026) {
-  const rnd = mulberry32(seed);
-  const P = [], N = [], C = [], M = []; // M: [radius, blockId(0..31), emissive, seed]
-  let curBlock = 0;
+// Append the tower directly to typed buffers. No intermediate array of
+// 30 complete meshes, and no second copy of each channel at merge time.
+function meshBuffer(capacity) {
+  const data = { count: 0 };
+  const channels = { pos: 3, nor: 3, col: 3, meta: 4 };
+  function reserve(n) {
+    for (const [key, stride] of Object.entries(channels)) {
+      const values = new Float32Array(n * stride);
+      if (data[key]) values.set(data[key]);
+      data[key] = values;
+    }
+  }
+  reserve(capacity);
+  data.grow = () => reserve(Math.ceil(data.count * 1.25));
+  data.slice = (first) => {
+    const view = { count: data.count - first };
+    for (const [key, stride] of Object.entries(channels))
+      view[key] = data[key].subarray(first * stride, data.count * stride);
+    return view;
+  };
+  return data;
+}
 
+function createBuilder(seed = 2026, data = meshBuffer(4096)) {
+  const rnd = mulberry32(seed);
+  const first = data.count;
+  let curBlock = 0;
   const add = (p, n, c, r, e = 0, blk = curBlock) => {
-    P.push(p[0], p[1], p[2]);
-    N.push(n[0], n[1], n[2]);
-    C.push(c[0], c[1], c[2]);
-    M.push(r, blk, e, rnd());
+    const k = data.count;
+    if (k * 3 === data.pos.length) data.grow();
+    const j = k * 3, m = k * 4;
+    const {pos, nor, col, meta} = data;
+    pos[j] = p[0]; pos[j + 1] = p[1]; pos[j + 2] = p[2];
+    nor[j] = n[0]; nor[j + 1] = n[1]; nor[j + 2] = n[2];
+    col[j] = c[0]; col[j + 1] = c[1]; col[j + 2] = c[2];
+    meta[m] = r; meta[m + 1] = blk; meta[m + 2] = e; meta[m + 3] = rnd();
+    data.count++;
   };
   const out = (s) => (Array.isArray(s) ? { c: s } : s);
 
@@ -165,17 +189,9 @@ function createBuilder(seed = 2026) {
   }
 
   return {
-    P, N, C, M, add, box, disc, cylinder, ellipsoid, rose, bow, umbrella,
+    add, box, disc, cylinder, ellipsoid, rose, bow, umbrella,
     setBlock(id) { curBlock = id; },
-    finish() {
-      return {
-        pos: new Float32Array(P),
-        nor: new Float32Array(N),
-        col: new Float32Array(C),
-        meta: new Float32Array(M),
-        count: P.length / 3,
-      };
-    },
+    finish() { return data.slice(first); },
   };
 }
 
@@ -193,7 +209,7 @@ export function buildBunnyKnight() {
 }
 
 // =========================================================================
-// 🥕 아기자기한 당근 (먹으면 이득! 당근 5개 = 목숨 1개)
+// 🥕 아기자기한 당근 (먹으면 이득! 당근 3개 = 목숨 1개)
 // =========================================================================
 export function buildCarrot() {
   const b = createBuilder(3131);
@@ -215,25 +231,119 @@ export function buildCarrot() {
 }
 
 // =========================================================================
-// 10단계 수치 (층 이름·이야기는 strings.js)
-// =========================================================================
-// meltSpeed: 처음 와 본 사람이 층 하나를 도는 20초 남짓 안에 발판이 물러지기 시작하는 빠르기.
-export const STAGE_INFO = [
-  { id: 1,  rainRate: 0.70, meltSpeed: 0.100, isBoss: false, isBurrow: false, startWeather: 1 },
-  { id: 2,  rainRate: 0.85, meltSpeed: 0.200, isBoss: false, isBurrow: false, startWeather: 1 },
-  { id: 3,  rainRate: 0.80, meltSpeed: 0.300, isBoss: false, isBurrow: false, startWeather: 0 },
-  { id: 4,  rainRate: 0.90, meltSpeed: 0.270, isBoss: false, isBurrow: false, startWeather: 1 },
-  { id: 5,  rainRate: 1.05, meltSpeed: 0.400, isBoss: true, isBurrow: false, startWeather: 2 },
-  { id: 6,  rainRate: 0.95, meltSpeed: 0.300, isBoss: false, isBurrow: false, startWeather: 1 },
-  { id: 7,  rainRate: 1.00, meltSpeed: 0.420, isBoss: false, isBurrow: false, startWeather: 0 },
-  { id: 8,  rainRate: 1.15, meltSpeed: 0.440, isBoss: true, isBurrow: false, startWeather: 2 },
-  { id: 9,  rainRate: 1.20, meltSpeed: 0.480, isBoss: true, isBurrow: false, startWeather: 2 },
-  { id: 10, rainRate: 0.55, meltSpeed: 0.0, isBoss: false, isBurrow: true, startWeather: 0 },
+// Each cell is a hand-placed pad. A–E run west to east, 1–5 north to south.
+// + carrot, * parasol, k key, j jelly, i ice, f flow, b bridge, p press, r rest.
+// Revisiting a cell denotes a return via the same pad, not a duplicate platform.
+const chapters = [
+  // Difficulty, par seconds, landmark, weather, wind, collection route, Korean and English captions.
+  [1, 32, 0, 0, 0, "A3 B3+ C3+ D3+ E3*",
+    "장미 설탕길|첫 우산까지 곧장|우산을 펴면 집으로 가는 황금 계단이 열려요.",
+    "Rose Sugar Walk|One little parasol|Open the parasol to reveal the golden stairs home."],
+  [2, 23, 3, 1, 0, "A4 B4+ C4* C3+ C2r D2+ E2*",
+    "딸기 모퉁이|분홍 길에서 한 번 꺾기|딸기 냄새다. 집에선 지금쯤 잼을 끓이고 있을 텐데.",
+    "Strawberry Bend|Turn at the pink corner|Strawberries! It must be jam-making time at home."],
+  [3, 25, 2, 0, 0, "A5 B4+ C3* D2+ C1* D1+ E1r",
+    "거울 테라스|눈 내리는 사선길|거울 속 작은 발자국. 눈이 오면 설탕도 천천히 녹아요.",
+    "Mirror Terrace|A diagonal in the snow|Little tracks in the mirror. Snow slows the melting."],
+  [4, 29, 6, 1, 0, "A2 B2+ C2 D2* D3+ C4 B4* C4 D4+ E4*",
+    "진주 숨바꼭질|돌아오는 길을 기억해|진주 뒤에 숨던 날, 엄마는 긴 귀부터 찾았지.",
+    "Pearl Hideaway|Remember the way back|Mum always found my ears first, even behind the pearls."],
+  [5, 31, 4, 1, 0, "A3 B3+ C3r C2 C1* C2 C3 C4+ C5* D4+ E3*",
+    "세 개의 촛불|가운데 쉼터에서 양쪽으로|세 촛불을 다 켜면 저 아래서도 날 볼 수 있을까?",
+    "Three Candles|Branch from the middle|If I light all three candles, will they see me from home?"],
+
+  [2, 22, 1, 0, 0, "A3 B3k+ C3* D3k+ D4+ E4*",
+    "첫 음|건반이 오를 때 건너기|건반을 밟으면 짧은 종소리와 함께 설탕이 굳어요.",
+    "First Note|Step on a rising key|Each chime briefly hardens the sugar nearby."],
+  [4, 25, 5, 1, 0, "A2 B2k C2+ C3* B4+ C4k D4* D3+ E2k",
+    "종이 악보|두 줄 사이를 오가며|비가 번진 악보에도 동생이 그린 토끼는 남아 있어.",
+    "Paper Score|Cross between two lines|Rain blurred the notes, but my sister’s bunny is still there."],
+  [5, 28, 1, 1, 0, "A4 B3k C2+ B1* C2 D2k E2+ D3* C4k D5+ E5*",
+    "메트로놈 정원|높은 음에서 방향 바꾸기|똑, 딱. 한 발씩 내딛으면 무서운 빗소리도 박자가 돼.",
+    "Clockwork Garden|Turn on the high note|Tick, tock. One step at a time, the rain turns into a beat."],
+  [3, 25, 6, 0, 0, "A1 B1+ C1k D1* D2+ D3k C3+ D3 E3*",
+    "눈의 간주곡|느린 건반 옆 짧은 샛길|옆길에서 잠깐 쉬어 가자. 우리 집 지붕도 하얘졌을까?",
+    "Snow Interlude|A quiet side path|A moment to breathe. Is our roof white too?"],
+  [6, 33, 5, 1, 0, "A3 B3k C3r B2+ C1* D2k E3* D4+ C5* B4k C3 D3+ E4*",
+    "빗방울 사중주|네 우산을 잇는 순환로|네 개의 종이 함께 울려. 식탁에 놓인 네 잔처럼.",
+    "Raindrop Quartet|A loop of four parasols|Four bells together, like our four cups at the table."],
+
+  [3, 24, 3, 0, 0, "A4 B4j C4+ D3* D2j C2+ D1+ E1*",
+    "복숭아 푸딩|젤리 위에서 높이 점프|분홍 젤리에서 뛰면 귀가 구름에 닿을 것 같아!",
+    "Peach Pudding|Jump higher from jelly|Jump on pink jelly and my ears almost brush the clouds!"],
+  [4, 26, 2, 1, 0, "A3 B3i C3+ D3r D2* C1+ B2* C3 D4i E5+ E4*",
+    "얼음 거울|미끄러지기 전에 멈추기|파란 얼음에선 한 발 먼저 멈춰야 해요.",
+    "Ice Mirror|Brake before the turn|On blue ice, let go a step before the turn."],
+  [5, 29, 6, 1, 0, "A3 B2+ C2j D2* C3r B4+ C4i D4* C3 D3+ E3*",
+    "두 갈래 동굴|위쪽 젤리와 아래쪽 얼음|말랑한 길, 미끄러운 길. 두 길은 가운데서 다시 만나요.",
+    "Twin Grottos|Jelly above, ice below|Soft or slippery? The paths meet again in the middle."],
+  [4, 27, 0, 0, 0, "A5 B5+ B4j B3* C3+ C2r D2i E2+ E3*",
+    "우유빛 샘|계단 사이의 작은 쉼터|따뜻한 우유 한 잔이 생각나. 손으로 컵을 꼭 감싸던 밤.",
+    "Milky Spring|Rest between steps|I miss those nights with both paws round a warm cup."],
+  [6, 32, 3, 1, 0, "A2 B2j C1+ D1* D2i C3r B4+ B5* C5j D4+ E3* E2 E1*",
+    "흔들리는 왕관|얼음 능선에서 젤리로|미끄러진 뒤엔 젤리에서 한 번 더 높이!",
+    "Wobbling Crown|From ice ridge to jelly|After the icy slide, leap from the jelly!"],
+
+  [4, 25, 4, 0, 0, "A2 B2f C2+ D2* C3+ C4f D4+ E4*",
+    "꿀빛 수로|흐르는 캐러멜 타기|금빛 물결이 오른쪽으로 밀어요. 모퉁이에선 천천히.",
+    "Honey Canal|Ride the caramel|Amber currents push right. Take the corner slowly."],
+  [5, 27, 7, 1, 0, "A4 B4b C4+ D4* D3b C2+ B2* C2 D2b E2+ E1*",
+    "실타래 다리|먼저 녹는 다리 건너기|줄무늬 다리는 빨리 녹아요. 대시로 잠깐 굳힐 수 있어요.",
+    "Spun Sugar|Cross the fast melt|Striped bridges melt quickly. Dash to harden them."],
+  [6, 31, 1, 1, 0, "A1 B1+ B2p B3* C3r C4+ D4p E4* E3+ E2*",
+    "사탕틀 시계|틀이 올라갈 때 통과|사탕틀이 내려와요. 올라가는 순간을 기다려요.",
+    "Candy Clock|Cross when the press rises|Watch the candy press. Cross as it lifts."],
+  [4, 28, 5, 0, 0, "A3 B4+ C5* D4f C3r B2+ C1* D2+ E3*",
+    "버터 나비|양 날개 사이의 쉼터|밀가루 묻은 앞치마에 나비가 앉았던 날, 우리 다 웃었지.",
+    "Butterfly Break|Rest between the wings|A butterfly landed on Dad’s floury apron. We all laughed."],
+  [7, 34, 4, 1, 0, "A4 B4f C4+ D4* D3b C2r B2p A2* B1+ C1f D1* E2b E3+ E4*",
+    "마지막 가마|흐름을 거슬러 사탕틀까지|가마가 식기 전에 건너자. 저 너머로 빗소리가 다시 들려.",
+    "Last Kiln|Upstream to the press|Across before the kiln cools. I can hear rain again."],
+
+  [5, 28, 7, 1, 0.55, "A2 B2+ C2r D2* D3+ D4b C4* D5+ E4*",
+    "바람의 첫 계단|횡풍 속에서 중심 잡기|귀가 펄럭여! 바람 반대쪽으로 살짝 걸어요.",
+    "Windward Steps|Balance in a crosswind|My ears are flapping! Lean gently into the wind."],
+  [6, 30, 8, 2, 0.85, "A5 B4k C3+ B2* C2b D2+ E1* D2 D3r D4k E5+ E4*",
+    "천둥 오르간|건반과 번개 사이|보랏빛 원에서 벗어나요. 천둥보다 먼저 울리는 건반을 따라.",
+    "Thunder Organ|Keys and lightning|Leave the violet circle. Follow the keys before thunder."],
+  [7, 34, 7, 2, 1.05, "A3 B3b C3r B2+ B1* C1i D1+ D2* C3 B4j C5* D5+ D4b E3*",
+    "쌍둥이 탑|두 탑을 잇는 얼음다리|탑 하나에 빛 하나. 번개가 지나면 얼음을 건너요.",
+    "Twin Towers|An icy link|A light in each tower. Cross the ice after each flash."],
+  [4, 28, 6, 0, 0.4, "A2 B3+ C4* D3+ C2r C1* D1+ E2*",
+    "폭풍의 눈|고요할 때 당근 챙기기|구름이 갈라졌어. 저기, 굴뚝에서 연기가 올라와!",
+    "Eye of the Storm|Gather carrots in the calm|The clouds have parted. Smoke from our chimney!"],
+  [8, 37, 8, 2, 1.2, "A4 B4k C4+ D4* C3r B2b A2* B1+ C1j D1* E2b D3+ C3 C4 D5* E4*",
+    "번개의 첨탑|다섯 불빛을 따라|다섯 우산을 켜자. 빗소리 너머로 누가 날 부르고 있어.",
+    "Lightning Spire|Five lights in the rain|Five parasols. Beyond the rain, someone is calling me."],
+
+  [5, 29, 0, 0, 0, "A3 B2j C1+ D2* C3r B4+ C4k D4+ E3*",
+    "장미 향기|젤리에서 건반으로|처음의 장미 향기야. 이번엔 흙냄새도 함께 나.",
+    "Scent of Roses|From jelly to keys|The same roses as before. Now I smell earth too."],
+  [7, 34, 2, 1, 0.5, "A1 B2i C3r B4p A5* B5+ C5j D4* E3+ D2k C1* C2+ D3b E4*",
+    "창문 속 불빛|창틀 네 모퉁이 순회|창에 비친 기다란 귀 둘. 동생이 아직 깨어 있나 봐.",
+    "Window Light|Trace the four corners|Two long ears at the window. My sister is still awake."],
+  [8, 36, 5, 1, 0.7, "A5 B5f C5* C4b B3+ A2* B1j C2+ D1* D2p D3r C3k D4+ E5*",
+    "저녁 종|빠른 길과 돌아가는 길|저녁 종이 울려. 늘 마지막 한 입은 내 몫이었지.",
+    "Supper Bell|Shortcuts and detours|The supper bell! They always save the last bite for me."],
+  [9, 41, 8, 2, 0.9, "A3 B3k C3r B4b A5* B5+ C5f D4* E3+ D2p C1* B1i A2* B2+ C3 D3j E2*",
+    "마지막 빗방울|가운데로 돌아와 마지막 점프|하나, 둘, 셋… 이제 마지막 빗방울만 남았어.",
+    "The Last Drop|Return for one last leap|One, two, three… just one last raindrop."],
+  [1, 22, 9, 0, 0, "",
+    "로코코 토끼굴|불 켜진 문 안으로|문 앞에 당근이 세 개. 나를 위해 남겨 둔 거야.",
+    "The Rabbit Burrow|Step into the light|Three carrots at the door. They kept them just for me."],
 ];
 
-// =========================================================================
-// 10단계 최종 지상 '초호화 로코코 토끼굴 성소' 빌더 (보내주신 3·7번 시안 감성 극대화!)
-// =========================================================================
+function caption(line) {
+  const [name, sub, story] = line.split("|");
+  return { name, sub, story };
+}
+export const STAGE_INFO = chapters.map(([difficulty, par, decor, startWeather, wind, layout, ko, en], i) => ({
+  id: i + 1, theme: Math.floor(i / 5), difficulty, par, decor, startWeather, wind, layout,
+  ko: caption(ko), en: caption(en), isBoss: startWeather === 2, isBurrow: i === 29,
+  rainRate: i === 29 ? 0.35 : 0.5 + difficulty * 0.085,
+  meltSpeed: i === 29 ? 0 : 0.04 + difficulty * 0.045,
+}));
+
 function buildGrandRabbitBurrow(b, addCakeBlock) {
   // 넓은 지상 잔디/장미 정원 바닥 (안전지대, y = 0.0)
   const groundId = addCakeBlock(-4.8, 4.8, -2.5, 5.2, 0.0, 0.9, [0.40, 0.50, 0.34], {
@@ -400,17 +510,9 @@ function buildGrandRabbitBurrow(b, addCakeBlock) {
 }
 
 // =========================================================================
-// 10개 층의 서로 다른 대표 장식 + 마지막 토끼굴까지 이어지는 황금 당근 흔적
-// =========================================================================
-function addGoldenCarrot(b, x, y, z, s) {
-  b.ellipsoid([x, y + 0.34 * s, z], [0.16 * s, 0.36 * s, 0.16 * s], 0.035, () => ({ c: [1.0, 0.62, 0.22], e: 0.25 }));
-  for (const sg of [-1, 1]) {
-    b.ellipsoid([x + sg * 0.1 * s, y + 0.72 * s, z], [0.055 * s, 0.17 * s, 0.045 * s], 0.03, () => ({ c: [0.55, 0.85, 0.45], e: 0.12 }));
-  }
-}
-
-function addStageDecor(b, i, addCakeBlock) {
-  const x = -7.2, z = 0, y = 0.0;
+// Decorative models must not resemble the small collectible carrots.
+function addStageDecor(b, i, addCakeBlock, z) {
+  const x = -7.2, y = 0.0;
   // 대표 장식이 허공에 뜬 것처럼 보이지 않도록,
   // 장식 아래에 작은 '떠 있는 설탕 섬'을 받침으로 깔아 줍니다.
   b.disc([x, y - 0.03, z], [0, 1, 0], 1.65, 0.16, (p) => {
@@ -431,102 +533,121 @@ function addStageDecor(b, i, addCakeBlock) {
     return mix3(mix3(CREAM, CARAMEL, 0.30), mix3(ROSE, BLUSH, 0.45), n * 0.6);
   });
   if (i === 0) {
-    // 1층: 로즈 컵케이크 분수
+    // 로즈 컵케이크 분수
     b.cylinder(x, y, y + 1.1, z, 0.85, 0.6, 0.06, () => mix3(ROSE, CREAM, 0.3));
     b.cylinder(x, y + 1.1, y + 1.45, z, 0.6, 0.9, 0.06, () => mix3(CREAM, BLUSH, 0.3));
     b.ellipsoid([x, y + 1.55, z], [1.0, 0.32, 1.0], 0.07, () => BLUSH);
     b.rose([x, y + 1.9, z], 0.36);
   } else if (i === 1) {
-    // 2층: 거대한 메트로놈
+    // 거대한 메트로놈
     b.box([x - 0.5, y, z - 0.32], [x + 0.5, y + 1.55, z + 0.32], 0.06, () => mix3(WOOD, ROSE, 0.25));
     b.box([x - 0.05, y + 0.35, z + 0.18], [x + 0.05, y + 1.45, z + 0.28], 0.04, () => DARKKEY);
     b.ellipsoid([x, y + 1.72, z], [0.32, 0.22, 0.22], 0.05, () => GOLD);
   } else if (i === 2) {
-    // 3층: 파스텔 거울 아치
+    // 파스텔 거울 아치
     for (const sg of [-1, 1]) b.cylinder(x + sg * 0.75, y, y + 1.55, z, 0.13, 0.1, 0.05, () => mix3(CREAM, POWDER, 0.35));
     b.ellipsoid([x, y + 1.62, z], [0.95, 0.24, 0.24], 0.05, () => mix3(CREAM, PEARL, 0.4));
     b.ellipsoid([x, y + 0.9, z], [0.5, 0.7, 0.5], 0.04, () => ({ c: [0.86, 0.93, 0.98], e: 0.35 }));
   } else if (i === 3) {
-    // 4층: 하트 케이크 탑
+    // 하트 케이크 탑
     for (let k = 0; k < 3; k++) b.cylinder(x, y + k * 0.5, y + k * 0.5 + 0.42, z, 0.9 - k * 0.2, 0.8 - k * 0.2, 0.06, () => mix3(ROSE, IVORY, 0.15 + k * 0.25));
     b.ellipsoid([x, y + 1.8, z], [0.34, 0.3, 0.3], 0.05, () => ROSE);
   } else if (i === 4) {
-    // 5층: 촛불 회랑의 대형 촛대
+    // 촛불 회랑의 대형 촛대
     b.cylinder(x, y, y + 2.0, z, 0.22, 0.1, 0.05, () => GOLD);
     for (const [dx, dz, h] of [[-0.6, 0, 1.2], [0.6, 0, 1.35], [0, 0.55, 1.5]]) {
       b.cylinder(x + dx, y, y + h, z + dz, 0.07, 0.05, 0.04, () => IVORY);
       b.ellipsoid([x + dx, y + h + 0.12, z + dz], [0.14, 0.22, 0.14], 0.04, () => ({ c: [1.0, 0.82, 0.45], e: 1.5 }));
     }
   } else if (i === 5) {
-    // 6층: 거대한 축음기
+    // 거대한 축음기
     b.box([x - 0.7, y, z - 0.5], [x + 0.7, y + 0.55, z + 0.5], 0.06, () => WOOD);
     b.cylinder(x, y + 0.55, y + 0.8, z, 0.3, 0.06, 0.05, () => GOLD);
     b.ellipsoid([x, y + 1.35, z], [0.85, 0.55, 0.85], 0.06, () => mix3(GOLD, ROSE, 0.25));
     b.ellipsoid([x, y + 1.35, z], [0.35, 0.2, 0.35], 0.04, () => DARKKEY);
   } else if (i === 6) {
-    // 7층: 진주 아치
+    // 진주 아치
     for (const sg of [-1, 1]) b.cylinder(x + sg * 0.85, y, y + 1.7, z, 0.09, 0.07, 0.05, () => PEARL);
     for (let k = 0; k <= 8; k++) {
       const th = (k / 8) * Math.PI;
       b.ellipsoid([x + Math.cos(th) * 0.85, y + 1.7 + Math.sin(th) * 0.65, z], [0.09, 0.09, 0.09], 0.04, () => PEARL);
     }
   } else if (i === 7) {
-    // 8층: 폭풍의 쌍둥이 탑
+    // 폭풍의 쌍둥이 탑
     for (const sg of [-1, 1]) {
       b.cylinder(x + sg * 0.7, y, y + 2.0, z, 0.35, 0.22, 0.06, () => mix3(POWDER, IVORY, 0.25));
       b.ellipsoid([x + sg * 0.7, y + 2.05, z], [0.4, 0.18, 0.4], 0.05, () => GOLD);
     }
   } else if (i === 8) {
-    // 9층: 천사의 첨탑
+    // 천사의 첨탑
     b.cylinder(x, y, y + 2.5, z, 0.16, 0.02, 0.05, () => mix3(GOLD, IVORY, 0.45));
     b.ellipsoid([x, y + 2.6, z], [0.2, 0.2, 0.2], 0.05, () => ({ c: [1.0, 0.9, 0.6], e: 1.2 }));
     for (const sg of [-1, 1]) b.ellipsoid([x + sg * 0.45, y + 1.8, z], [0.4, 0.12, 0.2], 0.04, () => PEARL);
   } else {
-    // 10층: 거대한 황금 당근 + 토끼굴 당근 밭
+    // 마지막 정원의 커다란 당근 조형물
     b.ellipsoid([x, y + 1.0, z], [0.7, 1.1, 0.7], 0.05, () => ({ c: [1.0, 0.6, 0.2], e: 0.3 }));
     for (const sg of [-1, 1]) b.ellipsoid([x + sg * 0.3, y + 2.15, z], [0.22, 0.6, 0.18], 0.04, () => ({ c: [0.45, 0.8, 0.4], e: 0.15 }));
-    addGoldenCarrot(b, 2.4, 0.1, 4.0, 0.7);
-    addGoldenCarrot(b, 3.1, 0.1, 3.4, 0.5);
-    addGoldenCarrot(b, 3.6, 0.1, 4.4, 0.45);
   }
-  addGoldenCarrot(b, x + 1.0, y + 0.25, z + 0.9, 0.5);
 }
 
-// =========================================================================
-// 층별 계단/도착 좌표 (층마다 다른 모양을 이어 주는 공통 규칙)
-// =========================================================================
-function stageStartX(i) {
-  if (i === 1 || i === 5) return 5.6;
-  if (i === 4 || i === 7 || i === 8) return 4.9;
-  return 4.1;
+const palettes = [
+  [ROSE, BLUSH, SAGE], [POWDER, PEARL, [0.56,0.45,0.73]],
+  [[0.44,0.76,0.74], [0.76,0.57,0.82], BLUSH],
+  [CARAMEL, [0.85,0.47,0.29], CREAM],
+  [[0.36,0.46,0.69], [0.57,0.48,0.69], POWDER],
+  [[0.76,0.49,0.51], [0.94,0.75,0.58], SAGE],
+];
+const kinds = { k: "key", j: "jelly", i: "ice", p: "press", b: "bridge", f: "flow", r: "rest" };
+const material = {
+  key: PEARL, jelly: [1,0.47,0.65], ice: [0.38,0.82,0.98], press: [0.72,0.35,0.33],
+  bridge: [0.80,0.48,0.28], flow: [0.94,0.62,0.23], rest: SAGE,
+};
+
+function centre(token) {
+  return [(token.charCodeAt(0) - 67) * 2.2, (+token[1] - 3) * 2.2];
 }
-function stageCenterZ(i) {
-  if (i >= 9) return 0;
-  if (i === 1 || i === 4 || i === 5 || i === 7 || i === 8) return 0;
-  return i % 2 === 1 ? 2.5 : -2.5;
-}
-function arrivalY(i) {
-  if (i >= 9) return 0.0;
-  if (i === 1 || i === 5) return 1.25;
-  if (i === 4 || i === 7 || i === 8) return 1.15;
-  return 1.75;
+function spawnFor(info) {
+  if (info.isBurrow) return [0, 0, 4.1];
+  const [x, z] = centre(info.layout);
+  return [x, 0.5, z];
 }
 
-// =========================================================================
-// 스테이지 빌더 (0..9 -> 1단계~10단계!)
-// =========================================================================
-export function buildStage(stageIdx) {
-  const b = createBuilder(1000 + stageIdx * 313);
+function inlay(b, x, y, z, kind, size) {
+  const ivory = () => ({ c: CREAM, e: 0.25 });
+  if (kind === "key") {
+    b.box([x - size + 0.1,y,z - size + 0.08], [x - size + 0.52,y + 0.075,z + 0.06], 0.07, () => DARKKEY);
+  } else if (kind === "ice" || kind === "jelly" || kind === "rest") {
+    b.disc([x, y + 0.024, z], [0, 1, 0], 0.58, 0.06, (p,n,r,theta) => {
+      if (kind === "ice") return Math.abs(Math.sin(3 * theta)) * r < 0.1 ? ivory() : null;
+      if (kind === "rest") return r > 0.81 || r < 0.18 ? ivory() : null;
+      return Math.abs(Math.abs(p[0]-x) - Math.abs(p[2]-z-0.08)) < 0.08 && p[2] > z ? ivory() :
+        Math.abs(Math.abs(p[0]-x) - (p[2]-z+0.36)) < 0.08 ? ivory() : null;
+    });
+  } else if (kind === "flow") {
+    for (let k = -1; k <= 1; k++) for (const sign of [-1,1]) for (let j = 0; j <= 6; j++) {
+      b.add([x + 0.45 * k + 0.14 - 0.04*j, y + 0.04, z + sign * j * 0.06], [0,1,0], CREAM, 0.065, 0.4);
+    }
+  } else if (kind === "press" || kind === "bridge") {
+    for (const sign of [-1,1]) for (let k = -2; k <= 2; k++) {
+      const cx = x + size * 0.36 * k, cz = z + sign * (size - 0.18);
+      b.box([cx-0.09,y,cz-0.12],[cx+0.09,y+0.05,cz+0.12],0.065,() => DARKKEY);
+    }
+  }
+}
+
+export function buildStage(stageIdx, data) {
+  const b = createBuilder(1000 + stageIdx * 313, data);
   const platforms = []; // { id, x0, x1, z0, z1, y, safe, meltRate, melt, frozenTimer, pianoFreq, isStair, visible }
   const seals = [];     // { id, x, y, z, blockId, lit }
-  let nextId = 0;
-  let spawn = [-3.6, 0.55, 2.6];
-  let stairExit = null; // 5단 황금 설탕 계단 끝지점 { x, y, z }
+
+  const info = STAGE_INFO[stageIdx];
+  const spawn = spawnFor(info);
+  let stairExit = null; // 황금 계단 입구 { x, y, z }
   let stairPath = null; // 계단을 안전하게 걷기 위한 경사면 정보
-  let burrowGate = null; // 10단계 토끼굴 문 좌표 { x, y, z }
+  let burrowGate = null; // 30단계 토끼굴 문 좌표 { x, y, z }
 
   const addCakeBlock = (x0, x1, z0, z1, yTop, h, colMain, opts = {}) => {
-    const id = nextId++;
+    const id = opts.sharedId ?? platforms.length;
     const { safe = false, meltRate = 1.0, pianoFreq = 0, isStair = false, isLedge = false, emissive = 0, edgeCol = CREAM, topMix = 0.25, trim = true } = opts;
     b.setBlock(id);
     b.box([x0, yTop - h, z0], [x1, yTop, z1], 0.098, (p, n, u, v) => {
@@ -538,7 +659,8 @@ export function buildStage(stageIdx) {
       }
       if (trim && (v > 0.82 || v < 0.16)) return { c: mulc(edgeCol, tex), e: emissive };
       return { c: mulc(colMain, tex), e: emissive };
-    });
+    }, "-y"); // The camera always looks down on the course.
+    if (opts.sharedId !== undefined) return id;
     platforms.push({
       id, x0, x1, z0, z1, y: yTop, safe, meltRate, melt: 0,
       frozenTimer: safe ? 999 : 0, pianoFreq, isStair, isLedge,
@@ -547,25 +669,19 @@ export function buildStage(stageIdx) {
     return id;
   };
 
-  const STAIR_OFF = 2.6; // 두 계단 구간이 겹치지 않게 떨어뜨리는 거리
-
-  // 스테이지 클리어 시 열리는 황금 계단! U자로 도는 18칸 계단입니다.
-  // 모든 칸을 같은 크기로 경로 위에 배치하고, 플레이어가 직접 걸어서 내려갑니다.
+  // Each stair uses one render state. Its individual treads are decorative
+  // after the first one, as walkOnStairs follows the continuous 3D path.
   const addDescendingStairs = (startX, startY, startZ) => {
-    const endY = arrivalY(stageIdx + 1) - FLOOR_H;
-    const nextZ = stageCenterZ(stageIdx + 1);
-    const dir = startZ <= nextZ ? -1 : 1;
-    const bz = startZ + dir * STAIR_OFF;
-    const run = 6.2;              // 계단 한 구간의 가로 길이
-    const lx = startX + run;      // 회전 지점
-    const W = 2.4;                // 계단 폭 (모든 칸 동일)
-    const STEP = 0.78;            // 칸 깊이 (모든 칸 동일)
-    const yMid = (startY + endY) * 0.5;
+    const [nx,ny,nz] = spawnFor(STAGE_INFO[stageIdx + 1]);
+    const endY = ny - FLOOR_H;
+    const bend = startZ > 0 ? -5.9 : 5.9;
+    const W = 2.4;
+    const STEP = 0.78;
     const pts = [
       [startX + 0.05, startY, startZ],
-      [lx + 0.6, yMid, startZ],
-      [lx + 0.6, yMid, bz],
-      [startX + 0.2, endY, bz],
+      [startX + 4.5, startY - 1.75, startZ],
+      [startX + 4.5, startY - 3.8, bend],
+      [nx, endY, nz],
     ];
     // 경로를 같은 간격으로 나눠 칸을 놓습니다. 그래서 모든 칸의 크기가 같습니다.
     const segs = [];
@@ -578,12 +694,12 @@ export function buildStage(stageIdx) {
     }
     const N = Math.max(6, Math.round(total / STEP));
     const gap = total / N;
+    let stairId;
     const step = (x0, x1, z0, z1, y) =>
-      addCakeBlock(x0, x1, z0, z1, y, 0.9, GOLD, {
-        safe: true, meltRate: 0, isStair: true,
+      addCakeBlock(x0, x1, z0, z1, y, 0.51, GOLD, {
+        safe: true, meltRate: 0, isStair: true, sharedId: stairId,
         emissive: 0.34, edgeCol: CREAM, topMix: 0.12,
       });
-    let entryY = startY - 0.01;
     for (let k = 0; k < N; k++) {
       const d = (k + 0.5) * gap;
       let sg = segs[0];
@@ -592,14 +708,14 @@ export function buildStage(stageIdx) {
       const cx = sg.a[0] + (sg.c[0] - sg.a[0]) * t;
       const cz = sg.a[2] + (sg.c[2] - sg.a[2]) * t;
       const cy = sg.a[1] + (sg.c[1] - sg.a[1]) * t;
-      if (k === 0) entryY = cy;
+
       // 첫 칸은 덱 높이에 맞춥니다. 참이 덱보다 낮으면 덱의 0.34 지지 여유에 걸려
       // 플레이어가 참 위 허공에 붙잡히고, 낮은 참으로 내려가지 못합니다.
       const by = k === 0 ? startY : cy;
       const alongX = Math.abs(sg.c[0] - sg.a[0]) >= Math.abs(sg.c[2] - sg.a[2]);
       const hx = alongX ? gap * 0.5 + 0.04 : W * 0.5;
       const hz = alongX ? W * 0.5 : gap * 0.5 + 0.04;
-      step(cx - hx, cx + hx, cz - hz, cz + hz, by);
+      stairId = step(cx - hx, cx + hx, cz - hz, cz + hz, by);
     }
     // 계단 입구 참: 덱 끝과 첫 칸 사이에 틈이 생기지 않도록 넓게 겹쳐 놓습니다.
     // (예전에는 이 틈으로 걸어 나가면 아래로 떨어졌습니다.)
@@ -612,301 +728,70 @@ export function buildStage(stageIdx) {
     stairPath = { pts, bottomY: endY };
   };
 
-  // 다음 층에 생기는 도착 발판과, 다음 층 코스로 이어지는 ㄱ자 통로.
-  // 계단 맨 아래 칸과 같은 높이에 붙어 있어 끊김 없이 걸어 나갈 수 있습니다.
-  const addArrival = (u2x1, u2z0, u2z1, u2y) => {
-    if (stageIdx === 0) return;
-    const prevX = stageStartX(stageIdx - 1);
-    const prevC = stageCenterZ(stageIdx - 1);
-    const curC = stageCenterZ(stageIdx);
-    const dir = prevC <= curC ? -1 : 1;
-    const bz = prevC + dir * STAIR_OFF;
-    const ly = u2y - 0.04;
-    const nearZ = Math.max(u2z0, Math.min(u2z1, bz));
-    const out = bz < u2z0 ? -1 : bz > u2z1 ? 1 : (curC >= bz ? 1 : -1);
-    const col = mix3(CREAM, POWDER, 0.42);
-    const opts = { safe: true, meltRate: 0, edgeCol: GOLD, emissive: 0.08, topMix: 0.12 };
-    // 계단 아래 도착 발판
-    addCakeBlock(prevX - 0.7, prevX + 0.7, bz - 0.8, bz + 0.8, ly, 0.5, col, opts);
-    // 도착 발판 → 코스 가장자리로 이어지는 통로
-    if (Math.abs(bz - nearZ) > 0.05) {
-      addCakeBlock(prevX - 0.7, prevX + 0.7, Math.min(bz, nearZ), Math.max(bz, nearZ), ly, 0.5, col, opts);
-    }
-    const az0 = out > 0 ? nearZ : nearZ - 0.8;
-    const az1 = out > 0 ? nearZ + 0.8 : nearZ;
-    addCakeBlock(Math.min(u2x1, prevX - 0.7) - 0.1, Math.max(u2x1, prevX + 0.7) + 0.1, az0, az1, ly, 0.5, col, opts);
-  };
+  const carrots = [], route = [];
 
-  if (stageIdx === 9) {
-    // -----------------------------------------------------------------
-    // STAGE 10: 지상 · 초호화 로코코 토끼굴 성소!
-    // -----------------------------------------------------------------
-    spawn = [0.0, 0.05, 4.1];
+  if (info.isBurrow) {
     buildGrandRabbitBurrow(b, addCakeBlock);
-    burrowGate = { x: 0.0, y: 0.35, z: 0.65 };
-    addArrival(4.8, -2.5, 5.2, 0.0);
-    addStageDecor(b, 9, addCakeBlock);
-  } else if (stageIdx === 1) {
-    // -----------------------------------------------------------------
-    // STAGE 2 & 6: 피아노 건반 다리 (2중 높이 변주!)
-    // -----------------------------------------------------------------
-    spawn = [-4.4, 0.85, 0.0];
-    const s0 = addCakeBlock(-5.4, -3.4, -1.6, 1.6, 0.8, 1.0, ROSE, { safe: true, meltRate: 0 });
-    b.setBlock(s0); b.rose([-5.0, 0.85, 1.2], 0.2);
-
-    const freqs = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77];
-    const keyPlats = [];
-    for (let i = 0; i < 7; i++) {
-      const kx0 = -3.1 + i * 0.92, kx1 = kx0 + 0.78;
-      const ky = 0.85 + (stageIdx === 5 ? Math.sin(i * 1.1) * 0.35 : (i % 2) * 0.14);
-      const kz = Math.sin(i * 0.85 + stageIdx) * 0.55;
-      const kid = addCakeBlock(kx0, kx1, -1.4 + kz, 1.4 + kz, ky, 0.45, PEARL, { meltRate: 1.1, pianoFreq: freqs[i] });
-      keyPlats[i] = { id: kid, x: (kx0 + kx1) * 0.5, y: ky, z: kz };
-      if (i !== 2 && i !== 6) {
-        b.setBlock(kid);
-        b.box([kx1 - 0.22, ky, -1.3 + kz], [kx1 + 0.08, ky + 0.14, -0.25 + kz], 0.09, () => DARKKEY);
-      }
+    burrowGate = { x: 0, y: 0.35, z: 0.65 };
+    route.push({ x: spawn[0], y: 0, z: spawn[2], kind: "spawn" });
+    for (const [x,z] of [[-1.6,3.5], [0,2.75], [1.6,2.15]]) {
+      carrots.push({ x, y: 0.55, z });
+      route.push({ x, y: 0, z, kind: "carrot" });
     }
-    const u0 = addCakeBlock(-1.6, 0.4, 2.0, 3.8, 1.2, 0.85, BLUSH, { meltRate: 0.75 });
-    b.umbrella(-0.6, 1.2, 2.9, u0); seals.push({ id: 0, x: -0.6, y: 1.2, z: 2.9, blockId: u0, lit: false });
-
-    const u1 = addCakeBlock(0.2, 2.2, -3.8, -2.0, 1.35, 0.85, POWDER, { meltRate: 0.75 });
-    b.umbrella(1.2, 1.35, -2.9, u1); seals.push({ id: 1, x: 1.2, y: 1.35, z: -2.9, blockId: u1, lit: false });
-
-    const u2 = addCakeBlock(3.4, 5.5, -1.7, 1.7, 1.25, 1.1, ROSE, { meltRate: 0.65 });
-    b.umbrella(4.4, 1.25, 0.0, u2); seals.push({ id: 2, x: 4.4, y: 1.25, z: 0.0, blockId: u2, lit: false });
-
-    if (stageIdx >= 5) {
-      for (const [n, ki] of [[3, 2], [4, 4]]) {
-        const kp = keyPlats[ki];
-        b.umbrella(kp.x, kp.y, kp.z, kp.id);
-        seals.push({ id: n, x: kp.x, y: kp.y, z: kp.z, blockId: kp.id, lit: false });
-      }
-    }
-    addArrival(5.5, -1.7, 1.7, 1.25);
-    b.setBlock(s0);
-    addStageDecor(b, stageIdx, addCakeBlock);
-    addDescendingStairs(5.6, 1.25, 0.0);
-  } else if (stageIdx === 5) {
-    // -----------------------------------------------------------------
-    // STAGE 6: 쇼팽의 악보 다리 — 2단 높이 변주 (계단식 피아노!)
-    // -----------------------------------------------------------------
-    spawn = [-4.4, 0.85, 0.0];
-    const s0b = addCakeBlock(-5.4, -3.4, -1.6, 1.6, 0.8, 1.0, ROSE, { safe: true, meltRate: 0 });
-    b.setBlock(s0b); b.rose([-5.0, 0.85, 1.2], 0.2);
-
-    const freqs = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77];
-    const keyPlats2 = [];
-    for (let i = 0; i < 7; i++) {
-      const kx0 = -3.1 + i * 0.92, kx1 = kx0 + 0.78;
-      // 짝수 건반은 낮게, 홀수 건반은 높게 — 계단을 오르내리며 진행
-      const ky = i % 2 === 0 ? 0.85 : 1.55;
-      const kz = (i % 3 - 1) * 0.45;
-      const kid = addCakeBlock(kx0, kx1, -1.4 + kz, 1.4 + kz, ky, 0.45, PEARL, { meltRate: 1.1, pianoFreq: freqs[i] });
-      keyPlats2[i] = { id: kid, x: (kx0 + kx1) * 0.5, y: ky, z: kz };
-      if (i !== 1 && i !== 5) {
-        b.setBlock(kid);
-        b.box([kx1 - 0.22, ky, -1.3 + kz], [kx1 + 0.08, ky + 0.14, -0.25 + kz], 0.09, () => DARKKEY);
-      }
-    }
-    const u0b = addCakeBlock(-1.6, 0.4, 2.0, 3.8, 1.2, 0.85, BLUSH, { meltRate: 0.75 });
-    b.umbrella(-0.6, 1.2, 2.9, u0b); seals.push({ id: 0, x: -0.6, y: 1.2, z: 2.9, blockId: u0b, lit: false });
-
-    const u1b = addCakeBlock(0.2, 2.2, -3.8, -2.0, 1.85, 0.85, POWDER, { meltRate: 0.75 });
-    b.umbrella(1.2, 1.85, -2.9, u1b); seals.push({ id: 1, x: 1.2, y: 1.85, z: -2.9, blockId: u1b, lit: false });
-
-    const u2b = addCakeBlock(3.4, 5.5, -1.7, 1.7, 1.25, 1.1, ROSE, { meltRate: 0.65 });
-    b.umbrella(4.4, 1.25, 0.0, u2b); seals.push({ id: 2, x: 4.4, y: 1.25, z: 0.0, blockId: u2b, lit: false });
-
-    for (const [n, ki] of [[3, 2], [4, 4]]) {
-      const kp = keyPlats2[ki];
-      b.umbrella(kp.x, kp.y, kp.z, kp.id);
-      seals.push({ id: n, x: kp.x, y: kp.y, z: kp.z, blockId: kp.id, lit: false });
-    }
-    addArrival(5.5, -1.7, 1.7, 1.25);
-    b.setBlock(s0b);
-    addStageDecor(b, stageIdx, addCakeBlock);
-    addDescendingStairs(5.6, 1.25, 0.0);
-  } else if (stageIdx === 4 || stageIdx === 7 || stageIdx === 8) {
-    // -----------------------------------------------------------------
-    // STAGE 5, 8, 9: 보스전 원형 십자 아레나 (번개 회피 + 외곽 3봉인 -> 동쪽 하강 계단!)
-    // -----------------------------------------------------------------
-    spawn = [-3.8, 0.85, 0.0];
-    const bossOuter = stageIdx === 8 ? 4.2 : (stageIdx === 7 ? 5.0 : 4.8);
-    addCakeBlock(-bossOuter, -bossOuter + 2.0, -1.3, 1.3, 0.8, 0.95, ROSE, { safe: true, meltRate: 0 });
-    const cCol = stageIdx === 7 ? POWDER : (stageIdx === 8 ? ROSE : IVORY);
-    const ctrHalf = stageIdx === 8 ? 1.1 : (stageIdx === 7 ? 1.8 : 1.5);
-    const ctr = addCakeBlock(-ctrHalf, ctrHalf, -ctrHalf, ctrHalf, 1.25, 1.3, cCol, { safe: true, meltRate: 0 });
-    b.setBlock(ctr); b.rose([0, 1.30, 0], 0.25);
-
-    // 십자 아레나의 연결 팔은 항상 통행 가능해야 합니다. (외곽 봉인 발판이 녹아도
-    // 계단으로 돌아올 길이 사라져 고립되는 것을 막습니다.)
-    addCakeBlock(-2.7, -1.55, -0.9, 0.9, 1.0, 0.65, BLUSH, { safe: true, meltRate: 0 });
-    addCakeBlock(1.55, 2.7, -0.9, 0.9, 1.0, 0.65, BLUSH, { safe: true, meltRate: 0 });
-    const armN = addCakeBlock(-0.9, 0.9, -2.7, -1.55, 1.0, 0.65, BLUSH, { safe: true, meltRate: 0 });
-    const armS = addCakeBlock(-0.9, 0.9, 1.55, 2.7, 1.0, 0.65, BLUSH, { safe: true, meltRate: 0 });
-    if (stageIdx >= 4) {
-      b.umbrella(0, 1.0, -2.1, armN);
-      seals.push({ id: 3, x: 0, y: 1.0, z: -2.1, blockId: armN, lit: false });
-    }
-    if (stageIdx >= 7) {
-      b.umbrella(0, 1.0, 2.1, armS);
-      seals.push({ id: 4, x: 0, y: 1.0, z: 2.1, blockId: armS, lit: false });
-    }
-
-    const u0 = addCakeBlock(-1.3, 1.3, -(stageIdx === 8 ? 4.0 : 4.7), -(stageIdx === 8 ? 2.4 : 2.8), 1.15, 0.95, POWDER, { meltRate: 0.72 });
-    b.umbrella(0, 1.15, -(stageIdx === 8 ? 3.2 : 3.7), u0); seals.push({ id: 0, x: 0, y: 1.15, z: -(stageIdx === 8 ? 3.2 : 3.7), blockId: u0, lit: false });
-
-    const u1 = addCakeBlock(-1.3, 1.3, (stageIdx === 8 ? 2.4 : 2.8), (stageIdx === 8 ? 4.0 : 4.7), 1.15, 0.95, ROSE, { meltRate: 0.72 });
-    b.umbrella(0, 1.15, (stageIdx === 8 ? 3.2 : 3.7), u1); seals.push({ id: 1, x: 0, y: 1.15, z: (stageIdx === 8 ? 3.2 : 3.7), blockId: u1, lit: false });
-
-    const u2x = stageIdx === 7 ? 3.2 : (stageIdx === 8 ? 2.4 : 2.8);
-    const u2 = addCakeBlock(u2x, u2x + 2.0, -1.3, 1.3, 1.15, 0.95, BLUSH, { meltRate: 0.72 });
-    b.umbrella(u2x + 1.0, 1.15, 0, u2); seals.push({ id: 2, x: u2x + 1.0, y: 1.15, z: 0, blockId: u2, lit: false });
-
-    addArrival(4.8, -1.3, 1.3, 1.15);
-    b.setBlock(ctr);
-    addStageDecor(b, stageIdx, addCakeBlock);
-    addDescendingStairs(4.9, 1.15, 0.0);
-  } else if (stageIdx === 0) {
-    // -----------------------------------------------------------------
-    // STAGE 1: 설탕 정원 (입문 코스)
-    // -----------------------------------------------------------------
-    const pal = [ROSE, BLUSH, IVORY];
-    const flip = 1;
-    spawn = [-3.6, 0.55, 1.4];
-
-    const s0 = addCakeBlock(-4.8, -2.2, 1.4 - 1.1, 1.4 + 1.1, 0.5, 0.85, pal[0], { safe: true, meltRate: 0 });
-    b.setBlock(s0); b.rose([-4.3, 0.55, 1.4], 0.2);
-
-    addCakeBlock(-2.0, -0.4, 1.2 - 0.85, 1.2 + 0.85, 0.75, 0.7, pal[1], { meltRate: 0.9 });
-    const p2 = addCakeBlock(-0.2, 1.4, 0.9 - 0.85, 0.9 + 0.85, 1.0, 0.75, pal[0], { meltRate: 1.0 });
-
-    const u0 = addCakeBlock(1.7, 3.8, 1.1 - 1.0, 1.1 + 1.0, 1.15, 0.9, pal[1], { meltRate: 0.65 });
-    b.umbrella(2.8, 1.15, 1.1, u0); seals.push({ id: 0, x: 2.8, y: 1.15, z: 1.1, blockId: u0, lit: false });
-
-    addCakeBlock(1.4, 3.0, -0.9 - 0.8, -0.9 + 0.8, 1.35, 0.7, pal[2], { meltRate: 1.1 });
-    const p4 = addCakeBlock(-0.9, 1.2, -1.6 - 0.9, -1.6 + 0.9, 1.55, 0.85, pal[0], { meltRate: 0.95 });
-
-    const u1 = addCakeBlock(-4.5, -2.1, -2.3 - 1.0, -2.3 + 1.0, 1.85, 1.05, pal[0], { meltRate: 0.65 });
-    b.umbrella(-3.3, 1.85, -2.3, u1); seals.push({ id: 1, x: -3.3, y: 1.85, z: -2.3, blockId: u1, lit: false });
-    addCakeBlock(-2.5, -1.0, -1.8 - 0.75, -1.8 + 0.75, 1.7, 0.75, pal[1], { meltRate: 1.15 });
-
-    const u2 = addCakeBlock(1.7, 4.0, -2.5 - 1.0, -2.5 + 1.0, 1.75, 1.0, pal[2], { meltRate: 0.7 });
-    b.umbrella(2.9, 1.75, -2.5, u2); seals.push({ id: 2, x: 2.9, y: 1.75, z: -2.5, blockId: u2, lit: false });
-
-    // 1층은 봉인 3개 (입문)
-    // (4·7층 변주는 별도 분기에서 처리)
-
-    addArrival(4.0, -2.5 - 1.0, -2.5 + 1.0, 1.75);
-    b.setBlock(s0);
-    addStageDecor(b, stageIdx, addCakeBlock);
-    addDescendingStairs(4.1, 1.75, -2.5);
-  } else if (stageIdx === 2) {
-    // -----------------------------------------------------------------
-    // STAGE 3: 파스텔 관 테라스 — 대각선 섬 (높이가 올라가는 대각선 경로)
-    // -----------------------------------------------------------------
-    const flip = 1;
-    spawn = [-4.4, 0.55, 2.0];
-    const pal2 = [POWDER, IVORY, BLUSH];
-    const s0c = addCakeBlock(-5.0, -3.4, 1.4, 2.8, 0.5, 0.85, pal2[0], { safe: true, meltRate: 0 });
-    b.setBlock(s0c); b.rose([-4.2, 0.55, 2.1], 0.2);
-    addCakeBlock(-3.2, -1.8, 0.6, 1.6, 0.85, 0.7, pal2[1], { meltRate: 0.95 });
-    const p2c = addCakeBlock(-1.6, 0.0, -0.2, 0.9, 1.2, 0.75, pal2[2], { meltRate: 1.0 });
-    const u0c = addCakeBlock(0.2, 2.2, -1.2, 0.0, 1.5, 0.9, pal2[0], { meltRate: 0.65 });
-    b.umbrella(1.2, 1.5, -0.6, u0c); seals.push({ id: 0, x: 1.2, y: 1.5, z: -0.6, blockId: u0c, lit: false });
-    addCakeBlock(1.8, 3.4, -2.4, -1.2, 1.75, 0.8, pal2[1], { meltRate: 1.1 });
-    const u1c = addCakeBlock(0.4, 2.4, -3.6, -2.4, 1.85, 1.0, pal2[2], { meltRate: 0.6 });
-    b.umbrella(1.4, 1.85, -3.0, u1c); seals.push({ id: 1, x: 1.4, y: 1.85, z: -3.0, blockId: u1c, lit: false });
-    const u2c = addCakeBlock(3.0, 4.6, -3.2, -2.0, 1.75, 0.9, pal2[0], { meltRate: 0.7 });
-    b.umbrella(3.8, 1.75, -2.6, u2c); seals.push({ id: 2, x: 3.8, y: 1.75, z: -2.6, blockId: u2c, lit: false });
-    addArrival(4.6, -3.2, -2.0, 1.75);
-    b.setBlock(s0c);
-    addStageDecor(b, stageIdx, addCakeBlock);
-    addDescendingStairs(4.1, 1.75, -2.5);
-  } else if (stageIdx === 3) {
-    // -----------------------------------------------------------------
-    // STAGE 4: 하트 레이스 정원 — L자 복도 (가로→세로 꺾임)
-    // -----------------------------------------------------------------
-    const flip = -1;
-    spawn = [-4.4, 0.55, -1.4];
-    const pal3 = [ROSE, BLUSH, IVORY];
-    const s0d = addCakeBlock(-4.8, -2.2, -2.0, -0.8, 0.5, 0.85, pal3[0], { safe: true, meltRate: 0 });
-    b.setBlock(s0d); b.rose([-4.3, 0.55, -1.4], 0.2);
-    addCakeBlock(-2.0, -0.4, -2.0, -0.8, 0.75, 0.7, pal3[1], { meltRate: 0.9 });
-    const p2d = addCakeBlock(-0.2, 1.4, -2.0, -0.8, 1.0, 0.75, pal3[2], { meltRate: 1.0 });
-    const u0d = addCakeBlock(1.7, 3.8, -2.0, -0.8, 1.15, 0.9, pal3[0], { meltRate: 0.65 });
-    b.umbrella(2.8, 1.15, -1.4, u0d); seals.push({ id: 0, x: 2.8, y: 1.15, z: -1.4, blockId: u0d, lit: false });
-    // 세로 구간
-    addCakeBlock(1.7, 3.0, 0.4, 1.6, 1.35, 0.7, pal3[1], { meltRate: 1.1 });
-    const p4d = addCakeBlock(1.7, 3.0, 1.8, 3.0, 1.55, 0.85, pal3[2], { meltRate: 0.95 });
-    const u1d = addCakeBlock(1.4, 3.6, 2.2, 3.4, 1.75, 1.0, pal3[0], { meltRate: 0.7 });
-    b.umbrella(2.5, 1.75, 2.8, u1d); seals.push({ id: 1, x: 2.5, y: 1.75, z: 2.8, blockId: u1d, lit: false });
-    const u2d = addCakeBlock(-0.6, 1.6, 1.4, 2.6, 1.85, 1.05, pal3[1], { meltRate: 0.65 });
-    b.umbrella(0.5, 1.85, 2.0, u2d); seals.push({ id: 2, x: 0.5, y: 1.85, z: 2.0, blockId: u2d, lit: false });
-    // 4번째 봉인 (idx3 >= 3)
-    b.umbrella(0.6, 1.0, -1.4, p2d);
-    seals.push({ id: 3, x: 0.6, y: 1.0, z: -1.4, blockId: p2d, lit: false });
-    addArrival(3.6, 2.2, 3.4, 1.75);
-    b.setBlock(s0d);
-    addStageDecor(b, stageIdx, addCakeBlock);
-    addDescendingStairs(4.1, 1.75, 2.5);
+    route.push({ ...burrowGate, kind: "gate" });
   } else {
-    // -----------------------------------------------------------------
-    // STAGE 7: 진주 아치 미로 — 여러 갈래 분기 + 5봉인
-    // -----------------------------------------------------------------
-    const flip = 1;
-    spawn = [-3.6, 0.55, 1.4];
-    const pal4 = [POWDER, IVORY, BLUSH];
-    const s0e = addCakeBlock(-4.8, -2.2, 0.8, 2.0, 0.5, 0.85, pal4[0], { safe: true, meltRate: 0 });
-    b.setBlock(s0e); b.rose([-4.3, 0.55, 1.4], 0.2);
-    // 세 갈래 분기
-    addCakeBlock(-2.0, -0.4, 0.8, 2.0, 0.75, 0.7, pal4[1], { meltRate: 0.9 });
-    const p2e = addCakeBlock(-0.2, 1.4, 0.8, 2.0, 1.0, 0.75, pal4[0], { meltRate: 1.0 });
-    addCakeBlock(-2.5, -1.0, -1.6, -0.4, 1.2, 0.7, pal4[2], { meltRate: 1.05 });
-    // x1을 -2.6 -> -2.4로 넓혀 옆 갈래 발판(x0=-2.5)과 겹치게 합니다.
-    // (0.1 틈 + 0.15 단차라 걸어서 건널 때 발이 걸려 떨어지던 구간입니다)
-    const p4e = addCakeBlock(-4.0, -2.4, -2.4, -1.2, 1.35, 0.8, pal4[1], { meltRate: 0.95 });
-    const u0e = addCakeBlock(1.7, 3.8, 0.8, 2.0, 1.15, 0.9, pal4[2], { meltRate: 0.65 });
-    b.umbrella(2.8, 1.15, 1.4, u0e); seals.push({ id: 0, x: 2.8, y: 1.15, z: 1.4, blockId: u0e, lit: false });
-    addCakeBlock(1.4, 3.0, -0.9, 0.3, 1.35, 0.7, pal4[0], { meltRate: 1.1 });
-    const u1e = addCakeBlock(-4.5, -2.1, -2.8, -1.6, 1.85, 1.05, pal4[0], { meltRate: 0.65 });
-    b.umbrella(-3.3, 1.85, -2.2, u1e); seals.push({ id: 1, x: -3.3, y: 1.85, z: -2.2, blockId: u1e, lit: false });
-    addCakeBlock(-2.5, -1.0, -2.2, -1.0, 1.7, 0.75, pal4[1], { meltRate: 1.15 });
-    const u2e = addCakeBlock(1.7, 4.0, -2.8, -1.6, 1.75, 1.0, pal4[2], { meltRate: 0.7 });
-    b.umbrella(2.9, 1.75, -2.2, u2e); seals.push({ id: 2, x: 2.9, y: 1.75, z: -2.2, blockId: u2e, lit: false });
-    b.umbrella(0.6, 1.0, 1.4, p2e);
-    seals.push({ id: 3, x: 0.6, y: 1.0, z: 1.4, blockId: p2e, lit: false });
-    b.umbrella(-3.3, 1.35, -1.8, p4e);
-    seals.push({ id: 4, x: -3.3, y: 1.35, z: -1.8, blockId: p4e, lit: false });
-    addArrival(4.0, -2.8, -1.6, 1.75);
-    b.setBlock(s0e);
-    addStageDecor(b, stageIdx, addCakeBlock);
-    addDescendingStairs(4.1, 1.75, -2.5);
+    const cells = new Map();
+    const tokens = info.layout.split(" ");
+    const palette = palettes[info.theme];
+    for (const [index, token] of tokens.entries()) {
+      const cell = token.slice(0, 2);
+      const [x,z] = centre(cell);
+      const item = token.includes("+"), seal = token.includes("*");
+      const kind = kinds[token[2]] ?? "plain";
+      const safe = index === 0 || kind === "rest" || index === tokens.length - 1 || stageIdx === 0;
+      if (!cells.has(cell)) {
+        const y = index === 0 ? 0.5 : 0.70 + 0.14 * Math.sin(index * 0.78 + stageIdx);
+        const half = safe || seal ? 1.04 : kind === "bridge" ? 0.68 : 1.045 - info.difficulty * 0.036;
+        const deep = kind === "key" ? 1.06 : half;
+        const tone = palette[(index + stageIdx) % 3];
+        const col = material[kind] ?? mix3(tone, palette[stageIdx % 3], 0.14);
+        const id = addCakeBlock(x-half, x+half, z-deep, z+deep, y, kind === "key" ? 0.46 : 0.75, col, {
+          safe, meltRate: safe ? 0 : kind === "bridge" ? 2.1 : seal ? 0.60 : 1,
+          edgeCol: safe ? [0.98,0.88,0.54] : kind === "bridge" || kind === "press" ? GOLD : CREAM,
+          topMix: 0.12, emissive: safe ? 0.15 : 0,
+          pianoFreq: kind === "key" ? 293.66 * 2 ** ([0,2,5,7,9][index % 5] / 12) : 0,
+        });
+        const pad = platforms[id];
+        Object.assign(pad, { kind: kind === "rest" ? "plain" : kind, phase: index * 1.2, cell });
+        cells.set(cell, pad);
+        inlay(b, x, y, z, kind, half);
+        if (index === 0) { b.rose([x - 0.72, y + 0.08, z - 0.64], 0.2); }
+        if (seal) {
+          b.umbrella(x,y,z,id);
+          seals.push({ id: seals.length, x,y,z,blockId: id, lit: false });
+        }
+        if (item) carrots.push({ x, y: y + 0.55, z });
+      }
+      const pad = cells.get(cell);
+      const prev = route.at(-1);
+      const jump = !!prev && (Math.hypot(prev.x-x, prev.z-z) > 2.3 || pad.x1-pad.x0 < 1.6 || prev.narrow);
+      route.push({ x, y: pad.y, z, kind: !index ? "spawn" : item ? "carrot" : seal ? "seal" : "step",
+        jump, narrow: pad.x1-pad.x0 < 1.6, cell });
+    }
+    const last = route.at(-1);
+    addDescendingStairs(last.x + 1, last.y, last.z);
+    route.push({ x: last.x + 1.4, y: last.y, z: last.z, kind: "stairs" });
   }
-
-  // 🥕 당근: 코스 발판 위 + 둥근 '설탕 섬' 위에 아기자기하게 놓습니다.
-  // (봉인·토끼굴 문과 겹치지 않게 조금 떨어뜨립니다)
-  const carrots = [];
-  const spotFree = (cx, cz) =>
-    seals.every((s) => Math.hypot(s.x - cx, s.z - cz) > 1.7) &&
-    Math.hypot(cx - spawn[0], cz - spawn[2]) > 2.2 &&
-    (!burrowGate || Math.hypot(burrowGate.x - cx, burrowGate.z - cz) > 1.6);
-  const cands = platforms.filter((p) => !p.isStair && p.x0 > -5.5 && p.x1 - p.x0 > 0.9 && p.z1 - p.z0 > 0.9);
-  let picked = 0;
-  for (let k = 0; k < cands.length && picked < 4; k += 2) {
-    const p = cands[k];
-    const cx = (p.x0 + p.x1) * 0.5, cz = (p.z0 + p.z1) * 0.5;
-    if (!spotFree(cx, cz)) continue;
-    carrots.push({ x: cx, y: p.y + 0.55, z: cz });
-    picked++;
-  }
-  // 둥근 섬 위 당근 3개 (장식 바깥 가장자리)
-  for (const [ix, iz] of [[-8.42, 0.62], [-8.32, -0.72], [-5.98, 0.34]]) {
-    carrots.push({ x: ix, y: 0.52, z: iz });
+  b.setBlock(0);
+  addStageDecor(b, info.decor, addCakeBlock, info.isBurrow ? 0 : spawn[2]);
+  for (const p of platforms) {
+    p.baseY = p.y;
+    p.kind ??= "plain";
+    p.phase ??= 0;
   }
 
   return {
+    route,
     mesh: b.finish(),
     platforms,
     seals,
@@ -920,49 +805,41 @@ export function buildStage(stageIdx) {
 }
 
 // =========================================================================
-// 10개 층을 실제로 위아래로 쌓아 하나의 탑으로 만듭니다.
+// 30개 층을 실제로 위아래로 쌓아 하나의 탑으로 만듭니다.
 // 각 층의 y = -i * FLOOR_H. 황금 계단이 다음 층 발코니까지 실제로 이어집니다.
 // =========================================================================
 export function buildTower() {
+  const data = meshBuffer(STAGE_INFO.length * 42000);
   const floors = [];
   const allCarrots = [];
   let idBase = 0;
   for (let i = 0; i < STAGE_INFO.length; i++) {
-    const f = buildStage(i);
+    const first = data.count;
+    const f = buildStage(i, data);
+    f.first = first; f.count = f.mesh.count;
     const yOff = -i * FLOOR_H;
     for (let k = 0; k < f.mesh.pos.length; k += 3) f.mesh.pos[k + 1] += yOff;
     for (let k = 0; k < f.mesh.meta.length; k += 4) f.mesh.meta[k + 1] += idBase;
-    for (const p of f.platforms) { p.id += idBase; p.y += yOff; p.floor = i; }
+    for (const p of f.platforms) { p.id += idBase; p.y += yOff; p.baseY = p.y; p.floor = i; }
     for (const s of f.seals) { s.blockId += idBase; s.y += yOff; s.floor = i; }
     for (const c of f.carrots) { c.y += yOff; c.floor = i; c.taken = false; allCarrots.push(c); }
     f.spawn[1] += yOff;
+    for (const pt of f.route) pt.y += yOff;
     if (f.stairExit) f.stairExit.y += yOff;
     if (f.stairPath) {
       for (const pt of f.stairPath.pts) pt[1] += yOff;
       f.stairPath.bottomY += yOff;
     }
     if (f.burrowGate) f.burrowGate.y += yOff;
+    delete f.mesh;
     floors.push(f);
     idBase += f.platforms.length;
   }
 
-  let posLen = 0, total = 0;
-  for (const f of floors) { posLen += f.mesh.pos.length; total += f.mesh.count; }
   if (idBase > 512) throw new Error("too many sugar blocks: " + idBase);
 
-  const pos = new Float32Array(posLen);
-  const nor = new Float32Array(posLen);
-  const col = new Float32Array(posLen);
-  const meta = new Float32Array(total * 4);
-  let o = 0, mo = 0;
-  for (const f of floors) {
-    pos.set(f.mesh.pos, o); nor.set(f.mesh.nor, o); col.set(f.mesh.col, o);
-    meta.set(f.mesh.meta, mo);
-    o += f.mesh.pos.length; mo += f.mesh.meta.length;
-  }
-
   return {
-    mesh: { pos, nor, col, meta, count: total },
+    mesh: data.slice(0),
     floors,
     platforms: floors.flatMap((f) => f.platforms),
     seals: floors.flatMap((f) => f.seals),

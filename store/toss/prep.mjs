@@ -5,8 +5,8 @@ import { build } from 'esbuild';
 const ROOT = '../..', OUT = 'dist';
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT);
-for (const f of fs.readdirSync(ROOT)) if ((/\.js$/.test(f) && f !== 'sw.js') || ['index.html', 'privacy.html', 'icon-192.png'].includes(f)) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
-await build({ entryPoints: ['bridge-src.js'], bundle: true, format: 'iife', minify: true, outfile: OUT + '/toss-bridge.js', target: 'es2019' });
+for (const f of fs.readdirSync(ROOT)) if ((/\.js$/.test(f) && f !== 'sw.js') || ['story.css', 'index.html', 'privacy.html', 'icon-192.png'].includes(f)) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
+await build({ define:{ TEST_REWARD: JSON.stringify(process.env.SUGAR_TEST_ADS==="1") }, entryPoints: ['bridge-src.js'], bundle: true, format: 'iife', minify: true, outfile: OUT + '/toss-bridge.js', target: 'es2019' });
 fs.copyFileSync('toss-ui.js', OUT + '/toss-ui.js');
 let h = fs.readFileSync(OUT + '/index.html', 'utf8');
 // 토스 안에서는 서비스 워커와 설치 정보를 쓰지 않는다

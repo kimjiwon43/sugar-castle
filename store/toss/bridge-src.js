@@ -7,8 +7,15 @@ safe(() => Promise.resolve(getAnonymousKey()).then(r => {
   if (r && r !== 'ERROR' && r.type === 'HASH' && r.hash) { T.uid = r.hash; try { localStorage.setItem('sugar-castle.tossUid', r.hash); } catch (e) { } }
   else console.warn('toss uid', r);
 }).catch(e => console.warn('toss uid', e)));
-// 2) 안전영역 → 기존 #safeProbe 에 반영
-safe(() => { const i = getSafeAreaInsets(); const p = document.getElementById('safeProbe'); if (p && i) p.style.padding = `${i.top || 0}px ${i.right || 0}px ${i.bottom || 0}px ${i.left || 0}px`; dispatchEvent(new Event('resize')); });
+// 2) Use the greater of the CSS and host insets, never add them twice.
+function applyInsets() {
+  const insets = getSafeAreaInsets();
+  for (const side of ['top','right','bottom','left']) {
+    document.documentElement.style.setProperty('--inset-'+side, Math.max(0, Number(insets?.[side]) || 0)+'px');
+  }
+}
+safe(applyInsets);
+addEventListener('resize',()=>safe(applyInsets));
 // 3-1) 방향 전환 뒤 웹뷰가 resize 를 안 보내는 경우가 있어, 크기 변화를 감시해 직접 알린다 (전체화면 유지)
 {
   let lw = 0, lh = 0;
@@ -24,3 +31,13 @@ safe(() => graniteEvent.addEventListener('backEvent', { onEvent: ask }));
 addEventListener('toss-exit-yes', () => safe(() => closeView()));
 // 5) 백그라운드/복귀 → 사운드 정지·재개
 document.addEventListener('visibilitychange', () => dispatchEvent(new CustomEvent(document.hidden ? 'os-pause' : 'os-resume', { detail: {} })));
+
+import { loadFullScreenAd, showFullScreenAd } from '@apps-in-toss/web-framework';
+if (TEST_REWARD) {
+  const options = { adGroupId:'ait-ad-test-rewarded-id' };
+  T.reward = {
+    supported:()=>loadFullScreenAd.isSupported() && showFullScreenAd.isSupported(),
+    load:handlers=>loadFullScreenAd({...handlers,options}),
+    show:handlers=>showFullScreenAd({...handlers,options})
+  };
+}
