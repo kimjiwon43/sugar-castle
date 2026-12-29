@@ -96,7 +96,7 @@ export class GameAudio {
       const storm = weather === 2, snow = weather === 0;
       const song = storm ? STORM : CALM;
       // 아래층으로 갈수록 살짝 빨라집니다.
-      const beat = (storm ? 0.46 : snow ? 0.62 : 0.55) - Math.min(9, floor) * 0.006;
+      const beat = (storm ? 0.46 : snow ? 0.62 : 0.55) - Math.min(29, floor) * 0.002;
       const [bass, chord, tune] = song[this.bar % song.length];
       const t = this.nextBar;
       if (!this.musicMuted) {
