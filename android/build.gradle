@@ -7,7 +7,7 @@ apply plugin: 'com.android.application'
 // 게임 파일은 저장소의 웹 버전을 그대로 묶는다
 def stage = tasks.register('stageGame', Sync) {
     from '..'
-    include 'index.html', '*.css', '*.js', 'icon-192.png', 'privacy.html'
+    include 'dream.jpg','bunny.png','dream.mp3', 'index.html', '*.css', '*.js', 'icon-192.png', 'privacy.html'
     exclude 'sw.js' // 앱에서는 서비스 워커와 설치 정보를 쓰지 않는다
     filesMatching('index.html') { filter { l -> l.contains('serviceWorker') || l.contains('rel="manifest"') ? null : l } }
     into layout.buildDirectory.dir('gameAssets')

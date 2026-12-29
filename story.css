@@ -134,12 +134,4 @@
 }
 #storybook.sc-dream::backdrop { background:radial-gradient(ellipse,#56478099,#090923ec); }
 .sc-dream h2 {text-shadow:0 0 15px #ffb88263}
-@media (prefers-reduced-motion:no-preference) {
-  .sc-mist {animation:sc-tide 9s ease-in-out infinite alternate}
-  .sc-silk {animation:sc-tide 7s ease-in-out infinite alternate-reverse}
-  .sc-float {animation:sc-rise 5s ease-in-out infinite alternate}
-  .sc-wish {animation:sc-comet 4.7s ease-out infinite}
-}
-@keyframes sc-tide {from{transform:translate(-12px,-3px)}to{transform:translate(16px,5px)}}
-@keyframes sc-rise {from{transform:translateY(9px);opacity:.34}to{transform:translateY(-9px);opacity:.92}}
-@keyframes sc-comet {0%,12%{transform:translate(-65px,-30px);opacity:0}25%{opacity:.95}49%,100%{transform:translate(82px,38px);opacity:0}}
+#storybook.sc-dream canvas { position:static; height:auto; image-rendering:auto; }
