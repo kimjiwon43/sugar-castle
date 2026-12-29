@@ -1,4 +1,4 @@
-import { STAGE_INFO } from "./stages.js?v=63";
+import { STAGE_INFO } from "./stages.js?v=64";
 // 화면에 보이는 모든 글은 여기에 있습니다. 키는 ko / en 이 똑같아야 합니다. (test/ 에서 검사)
 export const STRINGS = {
   ko: {

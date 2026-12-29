@@ -1,17 +1,17 @@
 // sugar-castle/main.js
 // 《녹아내리는 설탕성》 — 이전 버전의 케이크 발판·우산 봉인 UI/액션 + 점성 설탕 녹아내림 + 1→2→3단계 하강 설탕 계단!
-import { playStory, storyTitle, showDemo, memory } from "./story.js?v=63";
-import { collect, loadJourney, surface, pulse } from "./journey.js?v=63";
-import { rewardAvailable, requestReward } from "./reward.js?v=63";
-import { buildTower, buildBunnyKnight, buildCarrot, STAGE_INFO, mulberry32, FLOOR_H } from "./stages.js?v=63";
-import { STRINGS, pickLang, format } from "./strings.js?v=63";
-import { GameAudio } from "./audio.js?v=63";
-import { STEPS, createTutorial, currentStep, feed } from "./tutorial.js?v=63";
-import { findGoal, waypoint } from "./nav.js?v=63";
-import { FRAGILE, resetMelt, stepMelt, meltWaits } from "./melt.js?v=63";
-import { starCount, starText, floorBits, floorRecord, mergeFloor, totalStars } from "./stars.js?v=63";
-import { makeCpuRenderer } from "./cpu-renderer.js?v=63";
-import "./metrics.js?v=63";
+import { playStory, storyTitle, showDemo, memory } from "./story.js?v=64";
+import { collect, loadJourney, surface, pulse } from "./journey.js?v=64";
+import { rewardAvailable, requestReward } from "./reward.js?v=64";
+import { buildTower, buildBunnyKnight, buildCarrot, STAGE_INFO, mulberry32, FLOOR_H } from "./stages.js?v=64";
+import { STRINGS, pickLang, format } from "./strings.js?v=64";
+import { GameAudio } from "./audio.js?v=64";
+import { STEPS, createTutorial, currentStep, feed } from "./tutorial.js?v=64";
+import { findGoal, waypoint } from "./nav.js?v=64";
+import { FRAGILE, resetMelt, stepMelt, meltWaits } from "./melt.js?v=64";
+import { starCount, starText, floorBits, floorRecord, mergeFloor, totalStars } from "./stars.js?v=64";
+import { makeCpuRenderer } from "./cpu-renderer.js?v=64";
+import "./metrics.js?v=64";
 
 const $ = (s) => document.querySelector(s);
 let canvas = $("#c");
@@ -453,7 +453,7 @@ const tx = (key, vars) => format(S[key], vars);
 
 // ------------------------------------------------------------------ 익명 플레이 지표 (key 가 비면 보내지 않음)
 // 층 하나가 한 판입니다. 내려가면 win, 목숨을 다 잃으면 lose, 그만두면 quit.
-const metrics = createMetrics({ game: "sugar-castle", key: "G-YJ2WB3Q6NX", version: "63", lang: () => lang, muted: () => query.get("debug") === "1" });
+const metrics = createMetrics({ game: "sugar-castle", key: "G-YJ2WB3Q6NX", version: "64", lang: () => lang, muted: () => query.get("debug") === "1" });
 let entry;
 const startFloorRun = () => {
   entry = { hearts:G.hearts, carrots:G.carrots };

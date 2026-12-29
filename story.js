@@ -1,3 +1,4 @@
+import {ready,paint} from "./cinema.js?v=64";
 // Storybook vignettes share the game's rose cloak, lamplight and icing colours.
 // Scene numbers are local to the book. Floor indices, like G.floor, start at 0.
 const book = {
@@ -107,34 +108,8 @@ const hill = `<path d="M-20 22Q-8-66 74-66T165 22" fill="#575677"/>
   <circle cx="19" cy="-19" r="11" fill="#ffdf8e" stroke="#9b525c" stroke-width="4"/>
   <path d="M19-31V-7M7-19H31" stroke="#9b525c" stroke-width="3"/>`;
 
-function moonVeil(wet) {
-  const dust = Array.from({length:26}, (_,n) =>
-    `<circle cx="${(n*163+5)%480}" cy="${(n*43+15)%168}" r="${2+n%8}" fill="url(#sc-dust)"/>`).join("");
-  return `<defs>
-    <radialGradient id="sc-pearl" cx=".32" cy=".29" r=".78"><stop stop-color="#fffef6"/><stop offset=".63" stop-color="#ffefc2"/><stop offset="1" stop-color="#ffbdbc"/></radialGradient>
-    <radialGradient id="sc-dust"><stop stop-color="#fffce7"/><stop offset=".2" stop-color="#ffda9b" stop-opacity=".68"/><stop offset="1" stop-color="#ffcfd7" stop-opacity="0"/></radialGradient>
-    <linearGradient id="sc-silk" x2=".2" y2="1"><stop stop-color="#60dbff" stop-opacity="0"/><stop offset=".64" stop-color="#aab5ff" stop-opacity=".11"/><stop offset="1" stop-color="#ffbfe8" stop-opacity=".53"/></linearGradient>
-    <linearGradient id="sc-fog" x2="0" y2="1"><stop stop-color="#f7dcff" stop-opacity=".62"/><stop offset="1" stop-color="#b8afff" stop-opacity="0"/></linearGradient>
-    </defs>
-    <g class="sc-silk" opacity="${wet ? .38:.82}">
-      <path d="M-40 0H500V10C362 2 253 136 125 87S34 72-40 98Z" fill="url(#sc-silk)"/>
-      <path d="M-36-32H426C308 7 237 119 104 66Q28 37-36 89Z" fill="url(#sc-silk)"/>
-    </g>
-    <g opacity="${wet ? .38:1}">
-      <circle cx="331" cy="80" r="113" fill="url(#sc-dust)"/>
-      <circle cx="331" cy="80" r="42" fill="url(#sc-pearl)"/>
-      <g fill="none" stroke="#ffeac9" stroke-width=".65" opacity=".59">
-      <circle cx="331" cy="80" r="48"/><circle cx="331" cy="80" r="53" stroke-dasharray="1 5"/>
-      <ellipse cx="331" cy="80" rx="85" ry="15" transform="rotate(-23 331 80)"/></g>
-      <g class="sc-float">${dust}</g>
-    </g>
-    <g class="sc-wish" opacity=".9"><path d="M106 3L199 46" stroke="#ffefd2" stroke-width=".7"/><g transform="translate(199 46) scale(.51)">${star}</g></g>`;
-}
-
 function scene(i) {
-  const wet = i === 1 || i === 2;
-  const home = i >= 3;
-  const sky = wet ? ["#15183c","#58568e","#bc94bc"] : home ? ["#644371","#f29682","#ffdda7"] : ["#181848","#7364ae","#ffc3b1"];
+  const sky = ["#644371","#f29682","#ffdda7"];
   const sparkles = Array.from({length:34}, (_,n) =>
     `<g transform="translate(${(n*173+7)%480} ${n*37%169}) scale(${0.11+n%6*.076})"><g class="sc-spark" style="animation-delay:-${n*.24}s">${star}</g></g>`).join("");
   return `<svg viewBox="0 0 480 248" aria-hidden="true" class="sc-art">
@@ -145,32 +120,18 @@ function scene(i) {
       <pattern id="sc-drizzle" width="60" height="64" patternUnits="userSpaceOnUse"><path d="M14 3l-5 18M48 12l-2 7M31 33l-7 25M60 46l-3 12" stroke="#bce5ff" stroke-linecap="round" stroke-width="1.6"/></pattern>
     </defs>
     <path d="M0 0H480V248H0Z" fill="url(#sc-sky)"/>
-    ${home ? '<circle cx="331" cy="80" r="124" fill="url(#sc-aura)" opacity=".68"/><circle cx="331" cy="80" r="42" fill="#fff3ca" opacity=".96"/>' : moonVeil(wet)}
+    <circle cx="331" cy="80" r="124" fill="url(#sc-aura)" opacity=".68"/>
+    <circle cx="331" cy="80" r="42" fill="#fff3ca" opacity=".96"/>
     ${sparkles}
     <path d="M0 126Q36 95 84 127Q124 110 158 142Q203 121 258 147Q303 105 374 111Q451 70 480 103V248H0Z" fill="#ffdddf" opacity=".29"/>
     <g opacity=".46">${tower(43,123,.95)}${tower(97,152,.67)}${tower(420,114,1.13)}${tower(462,131,.76)}</g>
-    ${home ? `<path d="M0 185Q124 128 240 173T480 150V248H0Z" fill="#775775"/>
+    <path d="M0 185Q124 128 240 173T480 150V248H0Z" fill="#775775"/>
       <path d="M0 201Q270 169 480 193V248H0Z" fill="#615473"/>
       <g transform="translate(210 192) scale(1.65)">${hill}</g>
       <path d="M350 194Q253 209 275 248H119Q154 205 321 194Z" fill="#df9988"/>
       ${rabbit(i===4?224:181,210,1.25)}
       ${i===4?rabbit(293,210,1.6,true):""}
-      <g fill="#ffb4a8">${Array.from({length:28},(_,n)=>`<circle cx="${n%2 ? 485-(n*47%177) : (n*29%127)}" cy="${192+n*19%62}" r="${2+n%6}"/>`).join("")}</g>` :
-      `<path class="sc-mist" d="M-40 139 Q25 112 110 147T260 130T365 139T525 113V220H-40Z" fill="url(#sc-fog)"/>
-      <g>${tower(28,77,1.2)}${tower(81,95,.8)}</g>
-      ${i===2 ? `<path d="M282 248Q330 181 417 209Q466 199 480 184V248Z" fill="#514661"/><g transform="translate(328 213) scale(.79)">${hill}</g>
-          <g transform="translate(110 75) scale(1.6)">${umbrella}</g>
-          ${Array.from({length:8},(_,n)=>`<path d="M${202+n*15} ${130+n*14}h33v14h-33Z" fill="#e59a53" stroke="#ffe59b" stroke-width="3"/>`).join("")}` :
-        `<g transform="translate(285 86) scale(1.48)"><circle r="33" fill="url(#sc-aura)"/><g class="sc-spark">${star}</g></g>
-         <path d="M370 185H480V248H370Z" fill="url(#sc-wall)"/><path d="M370 182H480" stroke="#fff0d7" stroke-width="15" stroke-linecap="round"/>
-         ${i===0 ? '<path d="M218 189Q302 147 381 185" stroke="#fbd3b9" stroke-width="15" fill="none"/>' :
-          '<g class="sc-drop" fill="#ffbed3"><rect x="249" y="162" width="19" height="19" transform="rotate(27 249 162)"/><rect x="304" y="186" width="12" height="12"/><circle cx="332" cy="171" r="6"/></g>'}`}
-      <g transform="translate(0 ${i===2?-53:0})"><path d="M0 180H229V310H0Z" fill="url(#sc-wall)"/>
-        <path d="M0 182H229" stroke="#fff2e2" stroke-width="15" stroke-linecap="round"/>
-        <path d="M0 209H229M0 237H229" stroke="#ce7081" stroke-width="9"/>
-        ${rabbit(175,178,i===2?1.05:1.31)}</g>`}
-    ${home ? "" : '<path class="sc-mist" d="M-40 236Q49 214 126 232T304 225T525 220V270H-40Z" fill="url(#sc-fog)" opacity=".72"/>'}
-    ${wet?'<rect x="0" y="-192" width="540" height="450" fill="url(#sc-drizzle)" class="sc-rain" opacity=".54"/>':""}
+      <g fill="#ffb4a8">${Array.from({length:28},(_,n)=>`<circle cx="${n%2 ? 485-(n*47%177) : (n*29%127)}" cy="${192+n*19%62}" r="${2+n%6}"/>`).join("")}</g>
     </svg>`;
 }
 
@@ -189,11 +150,31 @@ export function playStory(kind, lang, complete, replay = false) {
       <div class="sc-pages" aria-hidden="true">${"<i></i>".repeat(pages.length)}</div>
       <button type="button" class="gold" autofocus></button></div>`;
   document.body.append(dialog);
-  let current = -1, timer;
+  let current = -1, timer, frame, track, epoch, pausedAt;
+  const cues=[0,5.1,10.4];
+  let loaded=false;
+  const canvas=intro ? document.createElement("canvas") : null;
+  const ctx=canvas?.getContext("2d");
+  function playAudio() {
+    if (!track || track.muted || document.hidden) return;
+    track.play().catch(()=>{});
+  }
+  function tick() {
+    if (!dialog.isConnected || document.hidden) return;
+    const seconds=(performance.now()-epoch)/1000;
+    if (seconds>=16) return close();
+    const page=seconds>=10.4?2:seconds>=5.1?1:0;
+    if (current!==page) {current=page-1; turn();}
+    if (loaded) paint(ctx,seconds,lang);
+    if(track && !track.paused && Math.abs(track.currentTime-seconds)>.22) track.currentTime=seconds;
+    frame=requestAnimationFrame(tick);
+  }
   const next = dialog.querySelector(".gold");
   function close() {
     if (!dialog.isConnected) return;
     clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    track?.pause();
     document.removeEventListener("visibilitychange", visibility);
     if (intro) {
       seen = true;
@@ -204,24 +185,47 @@ export function playStory(kind, lang, complete, replay = false) {
     complete();
   }
   function visibility() {
+    if (intro) {
+      if(document.hidden) {
+        pausedAt=performance.now(); track.pause(); cancelAnimationFrame(frame);
+      } else if (pausedAt!=null) {
+        epoch+=performance.now()-pausedAt; pausedAt=null; playAudio(); tick();
+      }
+      return;
+    }
     clearTimeout(timer);
-    if (!document.hidden) timer = setTimeout(turn, intro ? 4800 : 5100);
+    if (!document.hidden) timer = setTimeout(turn, 5100);
   }
   function turn() {
     if (++current >= pages.length) return close();
     const [title, line] = pages[current];
-    dialog.querySelector(".sc-scene").innerHTML = scene(current + (intro ? 0 : 3));
+    if (!intro) dialog.querySelector(".sc-scene").innerHTML = scene(current+3);
     dialog.querySelector("h2").textContent = title;
     dialog.querySelector("p").textContent = line;
     dialog.querySelectorAll("i").forEach((el,n) => el.classList.toggle("lit",n===current));
     next.textContent = current < pages.length-1 ? words.next : intro ? words.start : words.end;
-    visibility();
+    if (!intro) visibility();
   }
   dialog.querySelector(".sc-skip").onclick = close;
-  next.onclick = turn;
+  next.onclick = () => {
+    if (!intro) return turn();
+    if (current===2) return close();
+    const seek=cues[current+1];
+    epoch=performance.now()-seek*1000;
+    if (track.readyState) track.currentTime=seek;
+    turn();
+  };
   dialog.oncancel = e => { e.preventDefault(); close(); };
   document.addEventListener("visibilitychange", visibility);
-  turn();
+  if (intro) {
+    canvas.width=1024; canvas.height=512; canvas.className="sc-art";
+    dialog.querySelector(".sc-scene").append(canvas);
+    track=new Audio("dream.mp3");
+    try { track.muted=localStorage.getItem("sugarCastleMuted")==="1"; } catch {}
+    epoch=performance.now();
+    ready.then(()=>{loaded=true;}).catch(()=>{canvas.hidden=true;});
+    playAudio(); tick();
+  } else turn();
   if (dialog.showModal) dialog.showModal();
   else dialog.setAttribute("open", "");
 }
