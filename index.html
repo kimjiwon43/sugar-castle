@@ -23,7 +23,7 @@
   canvas { display: block; position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; image-rendering: pixelated; }
 
   #hud {
-    position: fixed; left: 18px; top: calc(16px + env(safe-area-inset-top)); right: 18px;
+    position: fixed; left: 18px; top: calc(16px + max(env(safe-area-inset-top),var(--inset-top,0px))); right: 18px;
     display: flex; justify-content: space-between; align-items: flex-start;
     pointer-events: none; gap: 12px; z-index: 5;
   }
@@ -62,6 +62,10 @@
   }
   #tut.show { display: block; }
   #tut-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; color: #f2b4c6; font-weight: 700; letter-spacing: .05em; }
+  .skip-pref { display:flex; align-items:center; justify-content:center; gap:4px; min-height:32px; font-size:12px; letter-spacing:normal; color:#fff2dc; pointer-events:auto; cursor:pointer; }
+  .skip-pref input { width:17px; height:17px; margin:0; accent-color:#ac4678; }
+  .sc-tools .skip-pref { grid-column:1/-1; }
+  #tut-head { flex-wrap:wrap; row-gap:0; }
   #tut-skip { pointer-events: auto; padding: 2px 10px; min-height: 30px; font-size: 11px; }
   #tut-text { font-size: 15px; font-weight: 700; color: #fff2c6; line-height: 1.4; margin-top: 3px; text-wrap: balance; word-break: keep-all; }
   #tut-safe { font-size: 11px; opacity: .72; margin-top: 3px; }
@@ -90,16 +94,16 @@
   }
 
   #btn-pause {
-    position: fixed; right: calc(16px + env(safe-area-inset-right)); top: calc(16px + env(safe-area-inset-top)); z-index: 8;
+    position: fixed; right: calc(16px + max(env(safe-area-inset-right),var(--inset-right,0px))); top: calc(16px + max(env(safe-area-inset-top),var(--inset-top,0px))); z-index: 8;
     width: 46px; height: 46px; padding: 0; border-radius: 14px; background: rgba(16, 12, 26, .82);
     display: grid; place-items: center;
   }
   #btn-pause::before { content: ""; width: 5px; height: 17px; background: #fff4f6; box-shadow: 10px 0 0 #fff4f6; margin-left: -10px; border-radius: 1px; }
   #btn-stairs {
-    position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 7;
+    position: fixed; left: 50%; bottom: calc(22px + max(env(safe-area-inset-bottom),var(--inset-bottom,0px))); transform: translateX(-50%); z-index: 7;
     display: none; min-height: 46px; padding: 8px 20px; white-space: nowrap;
   }
-  body.touch #btn-stairs { bottom: calc(168px + env(safe-area-inset-bottom)); }
+  body.touch #btn-stairs { bottom: calc(168px + max(env(safe-area-inset-bottom),var(--inset-bottom,0px))); }
 
   #guide-mark, #guide-arrow { position: fixed; left: 0; top: 0; z-index: 4; pointer-events: none; display: none; }
   #guide-mark { width: 0; height: 0; }
@@ -119,15 +123,16 @@
   #touch-ui { position: fixed; inset: 0; z-index: 6; pointer-events: none; display: none; }
   body.touch #touch-ui { display: block; }
   #stick {
-    position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom));
-    width: 128px; height: 128px; border-radius: 50%;
+    position: fixed; left: 16px; bottom: calc(16px + max(env(safe-area-inset-bottom),var(--inset-bottom,0px)));
+    width: 144px; height: 144px; border-radius: 50%;
     background: radial-gradient(circle at 50% 50%, rgba(30,20,42,.34), rgba(18,12,26,.5));
     border: 1.5px solid rgba(242, 198, 212, .36);
     box-shadow: 0 6px 22px rgba(0,0,0,.35);
     pointer-events: auto; touch-action: none;
   }
+  #stick::before { content:""; position:absolute; inset:-8px; border-radius:50%; touch-action:none; }
   #stick-knob {
-    position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px;
+    position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px;
     border-radius: 50%;
     background: radial-gradient(circle at 35% 30%, rgba(255,236,244,.95), rgba(226,146,170,.68));
     border: 1px solid rgba(255,255,255,.55);
@@ -135,7 +140,7 @@
     transform: translate(0px, 0px);
   }
   #act-btns {
-    position: fixed; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom));
+    position: fixed; right: 16px; bottom: calc(18px + max(env(safe-area-inset-bottom),var(--inset-bottom,0px)));
     display: flex; align-items: flex-end; gap: 22px;
     pointer-events: auto;
   }
@@ -153,7 +158,7 @@
   /* ---------------- 제목 화면 ---------------- */
   #title {
     position: fixed; inset: 0; z-index: 12; display: none; flex-direction: column; justify-content: space-between; align-items: center;
-    padding: calc(5vh + env(safe-area-inset-top)) 16px calc(4vh + env(safe-area-inset-bottom)); box-sizing: border-box; pointer-events: none;
+    padding: calc(5vh + max(env(safe-area-inset-top),var(--inset-top,0px))) 16px calc(4vh + max(env(safe-area-inset-bottom),var(--inset-bottom,0px))); box-sizing: border-box; pointer-events: none;
     background: linear-gradient(180deg, rgba(13,11,22,.62) 0%, rgba(13,11,22,0) 34%, rgba(13,11,22,0) 66%, rgba(13,11,22,.72) 100%);
   }
   body[data-screen="title"] #title { display: flex; }
@@ -183,6 +188,7 @@
     text-align: center; background: rgba(22, 15, 32, .95); border: 1.5px solid rgba(246, 200, 146, .55);
     border-radius: 18px; padding: 20px 22px; box-shadow: 0 18px 60px rgba(0,0,0,.65);
   }
+  #card { touch-action:pan-y; }
   #card .kicker { font-size: 12px; letter-spacing: .14em; color: #f2b4c6; font-weight: 700; }
   #card h1 { margin: 6px 0 8px; font-size: 22px; color: #ffe6ae; word-break: keep-all; text-wrap: balance; }
   #card p { margin: 0 0 14px; font-size: 13.5px; line-height: 1.6; color: #efe0e6; white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; }
@@ -191,6 +197,7 @@
   #card .btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
   #card .btns button { min-height: 44px; font-size: 13.5px; }
   #card .btns.grid { display: grid; grid-template-columns: 1fr 1fr; }
+  #card .btns.grid button { white-space:pre-line; line-height:1.45; }
   #card .btns.grid button.wide { grid-column: 1 / -1; }
 
   /* HUD 는 플레이 화면에서만 */
@@ -202,24 +209,24 @@
 
   /* ---------------- 좁은 화면 ---------------- */
   @media (max-width: 900px) {
-    #center-top { width: min(420px, calc(100vw - 24px)); top: calc(146px + env(safe-area-inset-top)); }
+    #center-top { width: min(420px, calc(100vw - 24px)); top: calc(146px + max(env(safe-area-inset-top),var(--inset-top,0px))); }
   }
   @media (max-width: 640px) {
-    #hud { left: 8px; right: 8px; top: calc(8px + env(safe-area-inset-top)); gap: 6px; }
+    #hud { left: 8px; right: 8px; top: calc(8px + max(env(safe-area-inset-top),var(--inset-top,0px))); gap: 6px; }
     .panel { padding: 6px 9px; border-radius: 10px; max-width: 56vw; }
-    #stage-badge { font-size: 11.5px; }
+    #stage-badge { font-size: 12px; }
     #weather-badge { font-size: 10px; padding: 1px 6px; margin-top: 3px; }
     #hearts { font-size: 13px; letter-spacing: 2px; margin-top: 3px; }
     #seals-hud { font-size: 11px; margin-top: 3px; line-height: 1.35; }
-    #carrot-hud { font-size: 10px; margin-top: 3px; }
+    #carrot-hud { font-size: 11px; margin-top: 3px; }
     #mode-hud { font-size: 10px; margin-top: 3px; }
     #right-hud { min-width: 92px; padding: 6px 8px; margin-right: 0; margin-top: 52px; }
-    #btn-pause { right: 8px; top: calc(8px + env(safe-area-inset-top)); }
+    #btn-pause { right: 8px; top: calc(8px + max(env(safe-area-inset-top),var(--inset-top,0px))); }
     #timer-txt { font-size: 12px; }
     .bar-lbl { font-size: 9px; margin-top: 4px; gap: 4px; justify-content: flex-end; }
-    .bar-lbl span:first-child { display: none; }
+    .bar-lbl { justify-content:space-between; font-size:10px; }
     .bar-wrap { width: 82px; height: 5px; }
-    #center-top { top: calc(152px + env(safe-area-inset-top)); }
+    #center-top { top: calc(152px + max(env(safe-area-inset-top),var(--inset-top,0px))); }
     #toast { font-size: 12.5px; padding: 5px 11px; }
     #tut-text { font-size: 13.5px; }
   }
@@ -227,7 +234,7 @@
   @media (max-height: 460px) {
     #hud { top: 6px; left: 10px; }
     .panel { padding: 5px 9px; }
-    #stage-badge { font-size: 11.5px; }
+    #stage-badge { font-size: 12px; }
     #weather-badge { font-size: 9.5px; margin-top: 2px; }
     #hearts { font-size: 12px; margin-top: 2px; }
     #seals-hud, #carrot-hud, #mode-hud { font-size: 10.5px; margin-top: 2px; }
@@ -238,8 +245,8 @@
     #tut-text { font-size: 12.5px; }
     #tut-safe { font-size: 10px; margin-top: 1px; }
     #toast { font-size: 11.5px; padding: 4px 10px; }
-    #stick { width: 104px; height: 104px; }
-    #stick-knob { width: 46px; height: 46px; margin: -23px 0 0 -23px; }
+    #stick { width: 116px; height: 116px; }
+    #stick-knob { width: 52px; height: 52px; margin: -26px 0 0 -26px; }
     .tbtn { width: 58px; height: 58px; font-size: 19px; }
     .tbtn.big { width: 68px; height: 68px; }
     #act-btns { gap: 18px; }
@@ -252,12 +259,64 @@
     #card { max-width: 620px; padding: 12px 18px; }
     #card h1 { font-size: 18px; margin: 2px 0 6px; }
     #card p { font-size: 12.5px; margin-bottom: 10px; line-height: 1.45; }
-    #card .kicker { font-size: 10.5px; }
+    #card { touch-action:pan-y; }
+  #card .kicker { font-size: 10.5px; }
     #card .btns.grid { grid-template-columns: 1fr 1fr 1fr; }
-    #card .btns.grid button.wide { grid-column: auto; }
+    #card .btns.grid button { white-space:pre-line; line-height:1.45; }
+  #card .btns.grid button.wide { grid-column: auto; }
+  }
+  @media(max-width:359px) {
+    #stick { width:116px; height:116px; left:10px; }
+    #stick-knob { width:52px; height:52px; margin:-26px; }
+    #act-btns { right:10px; gap:14px; }
+    .tbtn { width:60px; height:60px; }
+    .tbtn.big { width:72px; height:72px; }
+    #tut-text { font-size:12px; }
+    #center-top { top:calc(143px + max(env(safe-area-inset-top),var(--inset-top,0px))); }
+  }
+  @media(max-height:460px) and (max-width:780px) {
+    #right-hud { min-width:94px; width:94px; margin-right:52px; margin-top:0; }
+    .bar-wrap { width:88px; height:4px; }
+    #center-top { min-width:0; width:calc(100vw - 356px); left:48%; }
+    #tut-text { font-size:11px; }
+    #tut-safe { font-size:9px; }
+    #hud .panel:first-child { max-width:130px; }
   }
 </style>
-</head>
+<link rel="stylesheet" href="./story.css?v=66">
+<link rel="preload" href="dream.jpg" as="image">
+<style>
+  #touch-ui {
+    --sl:max(env(safe-area-inset-left),var(--inset-left,0px));
+    --sr:max(env(safe-area-inset-right),var(--inset-right,0px));
+    --edge:16px; --room:calc(100vw - 220px - var(--sl) - var(--sr));
+  }
+  #stick { left:calc(var(--edge) + var(--sl)); max-width:var(--room); max-height:var(--room); }
+  #act-btns { right:calc(var(--edge) + var(--sr)); }
+  body[data-stick-size=small] #stick {width:124px;height:124px}
+  body[data-stick-size=large] #stick {width:172px;height:172px}
+  body[data-stick-size] #stick-knob {width:44%;height:44%;margin:-22%}
+  @media(max-width:359px),(max-height:460px) {
+    #touch-ui {--edge:10px;--room:calc(100vw - 178px - var(--sl) - var(--sr))}
+    body[data-stick-size=small] #stick {width:100px;height:100px}
+    body[data-stick-size=large] #stick {width:138px;height:138px}
+  }
+</style><style>
+body:not(.touch) #t-controls,#practice-controls[hidden]{display:none}
+#t-controls,#practice-controls{background:#362337f5;pointer-events:auto;color:#ffe6ae;border-color:#eeb98899;min-height:36px;padding:4px 14px;font-size:13px}
+@media(max-width:359px){
+  #tut-head .sc-demo{display:none}
+  #tut-head{gap:2px}
+  #tut-skip{padding-inline:4px}
+  #tut-head .skip-pref{font-size:11px}
+}
+#practice-controls{margin-top:4px;min-height:32px}
+#card .btns.grid.controls-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#card .controls-grid strong,#card .controls-grid button.wide{grid-column:1/-1}
+#card .controls-grid strong{font-size:13px;color:#ffe6ae}
+#card .controls-grid button{padding-inline:2px}
+@media(max-height:620px){body.touch #title{overflow-y:auto;pointer-events:auto;touch-action:pan-y}body.touch .title-btns{gap:4px}body.touch .title-sub{gap:4px}}
+</style></head>
 <body data-screen="title">
 <canvas id="c"></canvas>
 
@@ -284,9 +343,9 @@
 
 <div id="center-top">
   <div id="tut">
-    <div id="tut-head"><span id="tut-step"></span><button id="tut-skip"></button></div>
+    <div id="tut-head"><span id="tut-step"></span><label class="skip-pref"><input id="hide-practice" type="checkbox"><span id="practice-pref"></span></label><button id="tut-skip"></button></div>
     <div id="tut-text" role="status"></div>
-    <div id="tut-safe"></div>
+    <button id="practice-controls" hidden></button><div id="tut-safe"></div>
   </div>
   <div id="toast" role="status"></div>
 </div>
@@ -310,6 +369,7 @@
   </div>
   <div class="title-btns">
     <button id="t-start" class="gold"></button>
+    <button id="t-controls"></button>
     <div class="title-sub">
       <button id="t-continue"></button>
       <button id="t-floors"></button>
@@ -330,7 +390,7 @@
   </div>
 </div>
 
-<script type="module" src="main.js?v=61"></script>
+<script type="module" src="main.js?v=66"></script>
 <script>if ('serviceWorker' in navigator && window.top === window.self) navigator.serviceWorker.register('./sw.js').catch(console.warn);</script>
 </body>
 </html>

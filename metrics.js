@@ -10,12 +10,14 @@ globalThis.createMetrics=config=>{
  const host=location.hostname,local=/^(localhost|127\.|\[::1\]|$)/.test(host);
  const edition=config.edition||(native?'android':/itch\.(io|zone)$/.test(host)?'itch':'web');
  const ready=(!!key||!!native)&&(!local||!!native||test)&&!/[?&]qa\b/.test(location.search);
- // 유럽 시간대와 추적 거부 브라우저는 이용자가 켤 때만 보낸다.
- const shy=()=>{try{return navigator.globalPrivacyControl===true||navigator.doNotTrack==='1'||/^(Europe\/|Atlantic\/(Reyk|Can|Mad|Azo|Far))/.test(Intl.DateTimeFormat().resolvedOptions().timeZone)}catch{return true}};
- let data={},seen=Date.now(),run=null,loaded=false;
- if(ready){try{data=JSON.parse(localStorage.getItem(box))||{}}catch{}delete data.queue}
+ const blocked=()=>{try{return navigator.globalPrivacyControl===true||['1','yes'].includes(navigator.doNotTrack)||globalThis.doNotTrack==='1'}catch{return true}};
+ const read=()=>{try{const d=JSON.parse(localStorage.getItem(box));if(d&&typeof d==='object'&&!Array.isArray(d))return d}catch{}return {}};
+ let data=ready?read():{},seen=Date.now(),run=null,loaded=false;
+ delete data.queue;
  const keep=()=>{try{localStorage.setItem(box,JSON.stringify(data))}catch{}};
- const on=()=>ready&&(data.on??!shy());
+ const on=()=>ready&&!blocked()&&data.on===true;
+ // A prior default-on ID is not evidence of consent.
+ if(ready&&data.on!==true&&(data.id!=null||data.first!=null)){delete data.id;delete data.first;keep()}
  function gtag(){globalThis.dataLayer.push(arguments)}
  // itch.io처럼 다른 사이트 안에서 열리면 구글 스크립트가 쿠키를 저장하지 못해 아무것도 보내지 않는다.
  // 그 사이트 안에서만 쓰이는 분할 쿠키로 저장하게 한다. 게임 자신의 창에만 영향을 준다.
@@ -33,7 +35,7 @@ globalThis.createMetrics=config=>{
    gtag('js',new Date());
    // 주소의 뒷부분(?…)은 보내지 않는다.
    gtag('config',key,{client_id:data.id,send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,page_location:location.origin+location.pathname,page_referrer:'',cookie_flags:location.protocol==='https:'?'SameSite=None;Secure':''});
-   const s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id='+key;document.head.append(s)
+   const s=document.createElement('script');s.async=true;s.referrerPolicy='no-referrer';s.src='https://www.googletagmanager.com/gtag/js?id='+key;document.head.append(s)
  }
  // 단계 번호는 이름표라서 글자로, 예/아니요도 글자로 보낸다. 글자는 100자까지만 받는다.
  const label=/^(level|trail|ledge|board|day)$/;
@@ -49,16 +51,23 @@ globalThis.createMetrics=config=>{
  // gtag는 이 값이 참이면 보내지 않는다. 앱에는 native.allow로 알린다.
  const allow=yes=>{if(native)try{native.allow(yes)}catch{}else globalThis['ga-disable-'+key]=!yes};
  function choose(yes){
-   data.on=yes;if(!yes){delete data.id;delete data.first;
-     for(const c of document.cookie.split(/; */))if(c.startsWith('_ga'))for(const d of ['',...host.split('.').map((_,i,h)=>'; domain='+h.slice(i).join('.'))])document.cookie=c.split('=')[0]+'=; max-age=0; path=/'+d}
+   if(!ready||(yes&&blocked()))return;
+   seen=Date.now();run=null;
+   data.on=yes===true;if(!yes){delete data.id;delete data.first;
+     try{for(const c of document.cookie.split(/; */))if(c.startsWith('_ga=')||c.startsWith('_ga_'+key.slice(2)+'='))for(const d of ['',...host.split('.').map((_,i,h)=>'; domain='+h.slice(i).join('.'))])document.cookie=c.split('=')[0]+'=; max-age=0; path=/'+d}catch{}}
    keep();allow(yes);if(yes){if(loaded){data.id=Math.floor(Math.random()*2147483647)+'.'+Math.floor(Date.now()/1000);keep();gtag('config',key,{client_id:data.id,update:true,send_page_view:false})}log('app_open',{again:true})}
  }
  // 한 판: start(단계) → end('win' | 'lose' | 'quit', {why, score}). 시간은 스스로 잰다.
- function start(level,props={}){run={level,at:Date.now()};log('run_start',{level,...props})}
+ function start(level,props={}){if(!on())return;run={level,at:Date.now()};log('run_start',{level,...props})}
  function end(result,props={}){if(!run)return;const r=run;run=null;log('run_end',{level:r.level,result,secs:Math.round((Date.now()-r.at)/1000),...props})}
  const fresh=!data.first;
  if(ready){
    allow(on());
+   addEventListener('storage',e=>{
+     if(e.key!==box&&e.key!==null)return;
+     const was=on();data=read();allow(on());
+     if(was!==on()){seen=Date.now();run=null}
+   });
    document.addEventListener('visibilitychange',()=>{
      if(!document.hidden){seen=Date.now();return}
      log('play_time',{secs:Math.round((Date.now()-seen)/1000)})
@@ -67,5 +76,5 @@ globalThis.createMetrics=config=>{
    addEventListener('pagehide',e=>{if(!e.persisted)end('quit',{why:'close'})});
    if(config.open!==false)log('app_open',{fresh})
  }
- return {log,start,end,choose,fresh,get ready(){return ready},get on(){return on()}};
+ return {log,start,end,choose,fresh,get blocked(){return blocked()},get ready(){return ready},get on(){return on()}};
 };

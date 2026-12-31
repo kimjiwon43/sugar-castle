@@ -1,5 +1,5 @@
 // 1층 플레이 속 안내. 순수 로직 (화면·저장은 main.js).
-export const STEPS = ["walk", "jump", "umbrella", "dash", "stairs"];
+export const STEPS = ["walk", "jump", "carrot", "umbrella", "stairs"];
 export const WALK_GOAL = 1.4;
 
 export function createTutorial() {

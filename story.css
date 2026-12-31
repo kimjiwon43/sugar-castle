@@ -1,0 +1,137 @@
+/* The picture book floats over the live castle. Keep its controls reachable
+   when the host reserves space for its own status bar or home indicator. */
+#storybook {
+  --paper: #fff3dd;
+  position: fixed;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  margin: auto;
+  padding: 0;
+  width: min(576px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-width: none;
+  max-height: calc(100% - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  overflow: auto;
+  color: var(--paper);
+  background: linear-gradient(#482743,#21162e 95%);
+  border: 1px solid #f1c099;
+  border-radius: 22px;
+  box-shadow: 0 16px 56px #0e081d99;
+  text-align: center;
+  z-index: 50;
+}
+#storybook::backdrop { background: #0d081edb; }
+.sc-scene { overflow: hidden; border-bottom: 1px solid #ffdf9980; }
+.sc-art { display: block; width: 100%; animation: sc-reveal .5s ease-out; }
+.sc-caption { padding: 20px 14px 10px; }
+.sc-caption h2 { font-size: clamp(19px, 4.6vmin, 26px); margin: 0; letter-spacing: -.02em; color: #ffe39e; }
+.sc-caption p {
+  font-size: clamp(14px, 3.6vmin, 18px); line-height: 1.6; min-height: 3.2em;
+  white-space: pre-line; word-break: keep-all; text-wrap: balance; margin: 7px 0 0;
+}
+.sc-tools { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 16px 16px; }
+.sc-tools button { min-height: 44px; min-width: min(98px, 29vw); padding: 6px; font-size: 14px; }
+.sc-tools .sc-skip { color: #e9cddd; background: transparent; border-color: transparent; justify-self: start; }
+.sc-tools .gold { justify-self: end; }
+.sc-pages { display: flex; gap: 10px; }
+.sc-pages i { width: 7px; height: 7px; transform: rotate(45deg); background: #876178; }
+.sc-pages .lit { background: #ffe39e; box-shadow: 0 0 9px #ffd38b; }
+.sc-demo { width: 82px; min-width: 40px; height: 30px; }
+.sc-demo svg { display: block; width: 100%; height: 100%; }
+.sc-breathe { animation: sc-breathe 2.1s infinite ease-in-out; }
+.sc-rain { animation: sc-rain .84s infinite linear; }
+.sc-drop { animation: sc-drop 1.7s ease-in infinite; }
+.sc-spark { animation: sc-spark 2.3s infinite ease-in-out; }
+.sc-example { animation: sc-walk 2.25s infinite linear; }
+.sc-prize { animation: sc-prize 2.25s infinite linear; }
+.sc-demo[data-action="stairs"] .sc-example { animation-name: sc-descend; }
+.sc-demo[data-action="jump"] .sc-example { animation-name: sc-jump; }
+.sc-demo[data-action="dash"] .sc-example { animation-name: sc-dash; }
+@keyframes sc-reveal { from { opacity: .2; } }
+@keyframes sc-breathe { 50% { transform: scaleY(.96); } }
+@keyframes sc-rain { to { transform: translate(-60px, 192px); } }
+@keyframes sc-drop { 0%, 100% { opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(77px); } }
+@keyframes sc-spark { 50% { opacity: .34; transform: scale(.65); } }
+@keyframes sc-walk {
+  0%, 100% { opacity: 0; }
+  8%, 85% { opacity: 1; }
+  25% { transform: translate(16px,-3px); }
+  50% { transform: translate(32px,0); }
+  75% { transform: translate(48px,-3px); }
+  100% { transform: translateX(64px); }
+}
+@keyframes sc-prize { 0%, 68% { opacity: 1; } 80%, 100% { opacity: 0; transform: translateY(-8px); } }
+@keyframes sc-descend {
+  0%, 100% { opacity: 0; }
+  10%, 90% { opacity: 1; }
+  30% { transform: translate(22px,0); }
+  55% { transform: translate(38px,5px); }
+  80% { transform: translate(55px,10px); }
+  100% { transform: translate(67px,14px); }
+}
+@keyframes sc-jump {
+  0%, 100% { opacity: 0; }
+  10%, 90% { opacity: 1; }
+  20% { transform: translate(10px,0); }
+  38% { transform: translate(22px,-9px); }
+  50% { transform: translate(31px,-10px); }
+  62% { transform: translate(40px,-9px); }
+  80%, 100% { transform: translate(59px,0); }
+}
+@keyframes sc-dash {
+  0%, 100% { opacity: 0; }
+  10%, 80% { opacity: 1; }
+  36% { transform: translateX(0); }
+  54%, 100% { transform: translateX(64px); }
+}
+@media (max-height: 510px) and (min-aspect-ratio: 6/5) {
+  #storybook[open] { width: min(860px, 94vw); display: grid; grid-template-columns: 47% 53%; }
+  .sc-scene { display: grid; align-items: center; grid-row: span 2; border: none; }
+  .sc-caption { align-self: center; padding: 12px 10px; }
+  .sc-caption h2 { font-size: 18px; }
+  .sc-caption p { font-size: 13px; }
+  .sc-tools { padding: 0 6px 8px; }
+  .sc-tools button { min-width: 72px; font-size: 13px; }
+  .sc-pages { gap: 6px; }
+}
+@media (max-width: 380px) {
+  .title-sub { gap: 5px; }
+  .title-sub button { font-size: 12px; padding: 5px 8px; }
+  .sc-tools { padding: 0 8px 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #storybook *, .sc-demo * { animation: none !important; }
+}
+/* Four secondary actions on a first visit, six after a floor is unlocked. */
+.title-sub {
+  display: grid;
+  width: min(100%, 330px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.title-sub button { padding-inline: 5px; word-break: keep-all; text-wrap: balance; }
+#t-continue { color: #ffe29d; border-color: #f5ce81; }
+@media (min-width: 440px) {
+  .title-sub.has-progress {
+    width: min(100%, 492px);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 540px), (max-height: 460px) {
+  .title-sub:not(.has-progress) {
+    width: min(100%, 508px);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-height: 390px) {
+  .title-sub { gap: 4px; }
+  .title-sub button { font-size: 12px; min-height: 36px; }
+  #t-record:empty { display: none; }
+}
+
+#storybook.sc-dream {
+  background: radial-gradient(ellipse at top, #655186 0%, #30254c 60%, #191530 100%);
+  border-color:#edd8f6b5;
+  box-shadow: 0 20px 65px #090622b0, 0 0 55px #bc95ff36, inset 0 0 24px #edcaff0c;
+}
+#storybook.sc-dream::backdrop { background:radial-gradient(ellipse,#56478099,#090923ec); }
+.sc-dream h2 {text-shadow:0 0 15px #ffb88263}
+#storybook.sc-dream canvas { position:static; height:auto; image-rendering:auto; }
